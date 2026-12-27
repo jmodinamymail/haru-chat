@@ -1,7 +1,0 @@
-/* Shared refinements retain the existing palette and page layouts. */
-:where(button,a,input,select,textarea,summary):focus-visible{outline:3px solid var(--rose,#1d428a);outline-offset:3px}
-:where(button,a,input,select,textarea){max-width:100%}
-:where(dialog){max-width:calc(100vw - 2rem);max-height:calc(100dvh - 2rem);overflow:auto;overscroll-behavior:contain}
-:where(summary){overflow-wrap:break-word}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){:where(button,a){transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease}:where(button:not(:disabled),a):active{transform:scale(.98)}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
