@@ -1,0 +1,455 @@
+import { randomBytes } from 'node:crypto';
+import { readHaruEnvironment } from './haru-config.mjs';
+import { createStore, scopeStore, fail, HaruError } from './haru-store.mjs';
+import { createHaruDirectory, publicUser, validConvId } from './haru-auth.mjs';
+import { createChatRoom } from './chat-server.mjs';
+import { pushClient, publicFirebase } from './chat-push.mjs';
+
+const profileGifLimit = Math.floor(2.8 * 1024 * 1024);
+const profilePayloadLimit = 4 * 1024 * 1024;
+const validId = id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id);
+const jsonBytes = v => Buffer.from(JSON.stringify(v));
+
+async function readBody(req, limit) {
+  if (Number(req.headers['content-length']) > limit) fail(413, 'Request exceeds the size limit.');
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    length += chunk.length;
+    if (length > limit) { req.resume(); fail(413, 'Request exceeds the size limit.'); }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, length);
+}
+
+async function readJson(req, limit = 32000) {
+  try {
+    const value = JSON.parse((await readBody(req, limit)).toString('utf8'));
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error();
+    return value;
+  } catch (e) {
+    if (e.status) throw e;
+    fail(400, 'Invalid JSON body.');
+  }
+}
+
+export function createHaruApp({ env = readHaruEnvironment(), request = fetch, transport } = {}) {
+  const store = createStore(env, request);
+  const push = transport || pushClient(env, request);
+  const rooms = new Map();
+  const globalWatchers = new Map(); // Map<username, Set<res>>
+  const profileCache = new Map();
+  const deviceCache = new Map();
+
+  function emitGlobal(usernames, event) {
+    const line = 'data: ' + JSON.stringify({ ...event, now: Date.now() }) + '\n\n';
+    const targets = usernames === '*' ? [...globalWatchers.keys()] : [...new Set(usernames)];
+    for (const u of targets) {
+      const set = globalWatchers.get(u);
+      if (!set) continue;
+      for (const res of set) {
+        try { res.write(line); } catch {}
+      }
+    }
+  }
+
+  const directory = createHaruDirectory({
+    store,
+    env,
+    onEvent: evt => {
+      if (evt.members) emitGlobal(evt.members, evt);
+      else emitGlobal('*', evt);
+    }
+  });
+
+  // Global user profiles (JPEG or animated GIF, shared across all DMs & Groups)
+  const profileKey = u => 'users/' + u + '/profile.json';
+  const userProfiles = {
+    load(u) {
+      if (!profileCache.has(u)) {
+        const pending = store.json(profileKey(u)).catch(err => {
+          if (profileCache.get(u) === pending) profileCache.delete(u);
+          throw err;
+        });
+        profileCache.set(u, pending);
+      }
+      return profileCache.get(u);
+    },
+    async serve(u, version, res) {
+      const profile = await this.load(u);
+      const encoded = profile?.data || profile?.jpeg;
+      if (!encoded || (version && profile.revision !== version)) fail(404, 'Profile picture unavailable.');
+      const photo = Buffer.from(encoded, 'base64');
+      const contentType = profile.type === 'image/gif' ? 'image/gif' : 'image/jpeg';
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Content-Length': photo.length,
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'"
+      });
+      res.end(photo);
+    },
+    async save(u, p) {
+      if (p.remove === true) {
+        await store.remove([profileKey(u)]);
+        profileCache.set(u, Promise.resolve(null));
+        for (const room of rooms.values()) room.notifyProfileChange();
+        emitGlobal('*', { type: 'profile', username: u, revision: null });
+        return { revision: null };
+      }
+      const wantsGif = p.type === 'image/gif' || typeof p.gif === 'string';
+      if (wantsGif) {
+        const rawGif = typeof p.gif === 'string' ? p.gif : p.data;
+        if (typeof rawGif !== 'string' || !rawGif.length || rawGif.length > Math.ceil(profileGifLimit * 4 / 3) + 16 || !/^[a-zA-Z0-9+/]+={0,2}$/.test(rawGif)) {
+          fail(415, 'Choose a valid GIF up to 2.8 MB.');
+        }
+        const photo = Buffer.from(rawGif, 'base64');
+        if (photo.length < 14 || photo.length > profileGifLimit || !['GIF89a', 'GIF87a'].includes(photo.toString('ascii', 0, 6))) {
+          fail(415, 'This file is not a valid GIF profile photo.');
+        }
+        const revision = randomBytes(16).toString('hex');
+        const profile = { revision, type: 'image/gif', data: photo.toString('base64') };
+        await store.save(profileKey(u), jsonBytes(profile));
+        profileCache.set(u, Promise.resolve(profile));
+        for (const room of rooms.values()) room.notifyProfileChange();
+        emitGlobal('*', { type: 'profile', username: u, revision });
+        return { revision, type: 'image/gif' };
+      }
+      const rawJpeg = typeof p.jpeg === 'string' ? p.jpeg : (p.type === 'image/jpeg' ? p.data : null);
+      if (typeof rawJpeg !== 'string' || rawJpeg.length > 192000 || !/^[a-zA-Z0-9+/]+={0,2}$/.test(rawJpeg)) {
+        fail(415, 'Choose a supported profile photo.');
+      }
+      const photo = Buffer.from(rawJpeg, 'base64');
+      if (photo.length < 4 || photo[0] !== 0xff || photo[1] !== 0xd8 || photo[2] !== 0xff || photo.at(-2) !== 0xff || photo.at(-1) !== 0xd9) {
+        fail(415, 'Choose a supported profile photo.');
+      }
+      const revision = randomBytes(16).toString('hex');
+      const profile = { revision, jpeg: photo.toString('base64') };
+      await store.save(profileKey(u), jsonBytes(profile));
+      profileCache.set(u, Promise.resolve(profile));
+      for (const room of rooms.values()) room.notifyProfileChange();
+      emitGlobal('*', { type: 'profile', username: u, revision });
+      return { revision, type: 'image/jpeg' };
+    }
+  };
+
+  // Global user FCM devices (shared across all DMs & Groups)
+  const deviceKey = u => 'users/' + u + '/device.json';
+  const userDevices = {
+    async read(u) {
+      const now = Date.now();
+      let cached = deviceCache.get(u);
+      if (!cached || cached.until <= now) {
+        cached = { until: now + 30000, record: store.json(deviceKey(u)) };
+        deviceCache.set(u, cached);
+      }
+      try {
+        const d = await cached.record;
+        if (!d?.token) return null;
+        const session = await directory.readSessionByKey(d.session);
+        if (deviceCache.get(u) !== cached) return this.read(u);
+        return session?.user === u && session.expires > Date.now() ? d : null;
+      } catch (err) {
+        if (deviceCache.get(u) === cached) deviceCache.delete(u);
+        throw err;
+      }
+    },
+    async removeUnregistered(u, token) {
+      const current = await store.json(deviceKey(u));
+      if (current?.token === token && token) {
+        await store.remove([deviceKey(u)]);
+        deviceCache.delete(u);
+      }
+    },
+    async register(u, key, p) {
+      if (typeof p.token !== 'string' || p.token.length < 20 || p.token.length > 4096 || !validId(p.install)) {
+        fail(400, 'Invalid device registration.');
+      }
+      const existing = await store.json(deviceKey(u));
+      const safe = {};
+      for (const k of ['notifications', 'calls', 'dnd', 'fullScreen', 'backgroundRestricted', 'preview', 'chatBypass']) {
+        safe[k] = p.readiness?.[k] === true;
+      }
+      const binding = existing?.install === p.install && existing?.session === key ? existing.binding : randomBytes(16).toString('hex');
+      const device = { user: u, token: p.token, install: p.install, binding, session: key, readiness: safe, updated: Date.now() };
+      await store.save(deviceKey(u), jsonBytes(device));
+      deviceCache.set(u, { until: Date.now() + 30000, record: Promise.resolve(device) });
+      return { binding, user: u };
+    }
+  };
+
+  async function getUsersMap() {
+    const list = await directory.listUsers();
+    return new Map(list.map(u => [u.username, u]));
+  }
+
+  function getRoom(convId) {
+    let room = rooms.get(convId);
+    if (!room) {
+      room = createChatRoom({
+        convId,
+        store: scopeStore(store, 'rooms/' + convId),
+        env,
+        body: readBody,
+        fail,
+        transport: push,
+        getConversation: () => directory.getConversation(convId),
+        getUsersMap,
+        userProfiles,
+        userDevices,
+        onActivity: async activity => {
+          await directory.touchConversation(convId, activity).catch(() => {});
+          const conv = await directory.getConversation(convId).catch(() => null);
+          if (conv?.members) {
+            emitGlobal(conv.members, { type: 'activity', convId, preview: activity.preview, at: activity.at, from: activity.from });
+          }
+        }
+      });
+      rooms.set(convId, room);
+    }
+    return room;
+  }
+
+  async function enrichedConversations(username) {
+    const list = await directory.listConversationsFor(username);
+    const profilesObj = {};
+    const allMembers = [...new Set(list.flatMap(c => c.members))];
+    await Promise.all(allMembers.map(async m => {
+      profilesObj[m] = (await userProfiles.load(m).catch(() => null))?.revision || null;
+    }));
+    const enriched = await Promise.all(list.map(async c => {
+      const room = getRoom(c.id);
+      const [unread, online] = await Promise.all([
+        room.getUnreadFor(username).catch(() => 0),
+        room.getOnlineFor(username).catch(() => false)
+      ]);
+      const ringing = room.getRingingFor(username);
+      return { ...c, unread, online, ringing };
+    }));
+    return { conversations: enriched, profiles: profilesObj };
+  }
+
+  function checkOrigin(req) {
+    const origin = req.headers.origin;
+    if (!origin) return;
+    try {
+      if (new URL(origin).host !== req.headers.host) fail(403, 'Cross-origin request rejected.');
+    } catch { fail(403, 'Invalid origin.'); }
+  }
+
+  async function handleRequest(req, res) {
+    const url = new URL(req.url, 'http://localhost');
+    const route = url.pathname;
+    if (!route.startsWith('/api/haru/')) return false;
+
+    const json = (status, data, extraHeaders = {}) => {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders });
+      res.end(JSON.stringify(data));
+    };
+
+    try {
+      await store.ready();
+      await directory.ensureSeeded();
+      if (req.method !== 'GET' && req.method !== 'HEAD') checkOrigin(req);
+
+      const sub = route.slice('/api/haru/'.length);
+
+      // Public iCalendar feed per conversation: /api/haru/c/:convId/planner/feed/:token.ics
+      const feedMatch = /^c\/([a-z0-9_-]{8,40})\/planner\/feed\/([a-f0-9]{64})\.ics$/.exec(sub);
+      if (req.method === 'GET' && feedMatch) {
+        const [, convId, token] = feedMatch;
+        const conv = await directory.getConversation(convId);
+        if (!conv) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('Calendar feed not found.');
+          return true;
+        }
+        await getRoom(convId).servePlannerFeed(token, res);
+        return true;
+      }
+
+      // Auth routes (unauthenticated)
+      if (req.method === 'POST' && sub === 'auth/login') {
+        const data = await readJson(req, 8000);
+        const user = await directory.login(data);
+        const session = await directory.createSession(user, req);
+        const { conversations, profiles } = await enrichedConversations(user.username);
+        const users = await directory.listUsers();
+        json(200, { signedIn: true, user: publicUser(user), users, conversations, profiles }, { 'Set-Cookie': session.cookie });
+        return true;
+      }
+      if (req.method === 'POST' && sub === 'auth/register') {
+        const data = await readJson(req, 8000);
+        const user = await directory.register(data);
+        const session = await directory.createSession(user, req);
+        const { conversations, profiles } = await enrichedConversations(user.username);
+        const users = await directory.listUsers();
+        json(201, { signedIn: true, user: publicUser(user), users, conversations, profiles }, { 'Set-Cookie': session.cookie });
+        return true;
+      }
+      if (req.method === 'POST' && sub === 'auth/logout') {
+        const clearCookie = await directory.destroySession(req);
+        json(200, { ok: true }, { 'Set-Cookie': clearCookie });
+        return true;
+      }
+
+      // Session check
+      const session = await directory.getSession(req);
+      if (req.method === 'GET' && sub === 'session') {
+        if (!session) { json(200, { signedIn: false }); return true; }
+        const [{ conversations, profiles }, users] = await Promise.all([
+          enrichedConversations(session.user.username),
+          directory.listUsers()
+        ]);
+        const myProfile = await userProfiles.load(session.user.username).catch(() => null);
+        profiles[session.user.username] = myProfile?.revision || null;
+        json(200, { signedIn: true, user: publicUser(session.user), users, conversations, profiles });
+        return true;
+      }
+
+      if (!session) fail(401, 'Sign in to Haru.');
+      const u = session.user.username;
+      const recheckSession = async () => {
+        const fresh = await directory.readSessionByKey(session.key);
+        if (!fresh || fresh.user !== u) fail(401, 'Session expired.');
+      };
+
+      // Authenticated global routes
+      if (req.method === 'GET' && sub === 'config') {
+        json(200, publicFirebase(env));
+        return true;
+      }
+      if (req.method === 'GET' && sub === 'users') {
+        const users = await directory.listUsers();
+        const profiles = {};
+        await Promise.all(users.map(async user => {
+          profiles[user.username] = (await userProfiles.load(user.username).catch(() => null))?.revision || null;
+        }));
+        json(200, { users, profiles });
+        return true;
+      }
+      if (req.method === 'POST' && sub === 'account') {
+        const data = await readJson(req, 8000);
+        const updated = await directory.updateAccount(u, data);
+        json(200, { user: publicUser(updated) });
+        return true;
+      }
+      if (req.method === 'GET' && sub.startsWith('profile/')) {
+        const target = decodeURIComponent(sub.slice('profile/'.length));
+        await userProfiles.serve(target, url.searchParams.get('v'), res);
+        return true;
+      }
+      if (req.method === 'POST' && sub === 'profile') {
+        const data = await readJson(req, profilePayloadLimit);
+        json(200, await userProfiles.save(u, data));
+        return true;
+      }
+      if (req.method === 'POST' && sub === 'device') {
+        const data = await readJson(req, 16000);
+        json(200, await userDevices.register(u, session.key, data));
+        return true;
+      }
+
+      // Invite code management (admin only)
+      if (sub === 'invites' || sub === 'invites/revoke') {
+        if (session.user.role !== 'admin') fail(403, 'Only workspace admins can manage invite codes.');
+        if (req.method === 'GET' && sub === 'invites') {
+          json(200, { invites: await directory.listInvites() });
+          return true;
+        }
+        if (req.method === 'POST' && sub === 'invites') {
+          const data = await readJson(req, 8000);
+          const invite = await directory.createInvite({
+            createdBy: u,
+            maxUses: data.maxUses,
+            expiresInDays: data.expiresInDays,
+            note: data.note
+          });
+          json(201, { invite });
+          return true;
+        }
+        if (req.method === 'POST' && sub === 'invites/revoke') {
+          const data = await readJson(req, 4000);
+          json(200, await directory.revokeInvite(data.code));
+          return true;
+        }
+      }
+
+      // Conversations directory
+      if (req.method === 'GET' && sub === 'conversations') {
+        json(200, await enrichedConversations(u));
+        return true;
+      }
+      if (req.method === 'POST' && sub === 'conversations/dm') {
+        const data = await readJson(req, 4000);
+        const conv = await directory.createOrGetDm(u, data.target);
+        json(200, { conversation: conv });
+        return true;
+      }
+      if (req.method === 'POST' && sub === 'conversations/group') {
+        const data = await readJson(req, 8000);
+        const conv = await directory.createGroup(u, data);
+        json(201, { conversation: conv });
+        return true;
+      }
+      if (req.method === 'POST' && sub === 'conversations/update') {
+        const data = await readJson(req, 8000);
+        const conv = await directory.updateGroup(data.convId, u, data);
+        json(200, { conversation: conv });
+        return true;
+      }
+
+      // Global SSE for sidebar live updates & cross-room incoming call alerts
+      if (req.method === 'GET' && sub === 'events') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'private, no-store, no-transform',
+          'X-Accel-Buffering': 'no'
+        });
+        res.flushHeaders();
+        let set = globalWatchers.get(u);
+        if (!set) { set = new Set(); globalWatchers.set(u, set); }
+        set.add(res);
+        res.write(': connected\n\n');
+        const heartbeat = setInterval(() => {
+          if (res.destroyed) { clearInterval(heartbeat); return; }
+          try { res.write(': ping\n\n'); } catch {}
+        }, 20000);
+        heartbeat.unref();
+        req.on('close', () => {
+          clearInterval(heartbeat);
+          set.delete(res);
+          if (set.size === 0) globalWatchers.delete(u);
+        });
+        return true;
+      }
+
+      // Per-conversation room routes: /api/haru/c/:convId/<chat-path>
+      const roomMatch = /^c\/([a-z0-9_-]{8,40})\/(.+)$/.exec(sub);
+      if (roomMatch) {
+        const [, convId, chatPath] = roomMatch;
+        if (!validConvId(convId)) fail(400, 'Invalid conversation.');
+        const conv = await directory.getConversation(convId);
+        if (!conv || !conv.members.includes(u)) fail(404, 'Conversation not found.');
+        await getRoom(convId)({ req, res, path: chatPath, user: u, key: session.key, json, recheckSession });
+        return true;
+      }
+
+      fail(404, 'Endpoint not found.');
+    } catch (error) {
+      if (res.headersSent) { if (!res.destroyed) res.end(); return true; }
+      const status = error instanceof HaruError || error?.status ? (error.status || 500) : 500;
+      const message = status < 500 ? error.message : (error?.message || 'Internal server error.');
+      json(status, { error: message, ...(error?.code ? { code: error.code } : {}) });
+      return true;
+    }
+  }
+
+  return {
+    handleRequest,
+    directory,
+    store,
+    getRoom
+  };
+}

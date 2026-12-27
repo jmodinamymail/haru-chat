@@ -1,0 +1,225 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { createHaruServer } from './server.mjs';
+
+const hexId = () => randomBytes(16).toString('hex');
+
+async function startFixture() {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'haru-test-'));
+  const sentPushes = [];
+  const fakeTransport = {
+    configured: true,
+    async send(device, data) {
+      sentPushes.push({ to: device.user, data });
+      return 'accepted';
+    }
+  };
+  const server = createHaruServer({
+    env: {
+      HARU_DATA_DIR: dir,
+      HARU_ADMIN_USERNAME: 'admin',
+      HARU_ADMIN_PASSWORD: 'test-admin-password',
+      HARU_SESSION_SECRET: 'test-session-secret-0123456789'
+    },
+    transport: fakeTransport
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+
+  function client(cookie = '') {
+    let jar = cookie;
+    return {
+      get cookie() { return jar; },
+      async req(urlPath, body) {
+        const res = await fetch(base + urlPath, {
+          method: body !== undefined ? 'POST' : 'GET',
+          headers: {
+            ...(jar ? { Cookie: jar } : {}),
+            ...(body !== undefined ? { 'Content-Type': 'application/json' } : {})
+          },
+          body: body !== undefined ? JSON.stringify(body) : undefined
+        });
+        const setCookie = res.headers.get('set-cookie');
+        if (setCookie) jar = setCookie.split(';')[0];
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); } catch { data = text; }
+        return { status: res.status, data, headers: res.headers };
+      }
+    };
+  }
+
+  return {
+    base,
+    sentPushes,
+    client,
+    async close() {
+      await new Promise(resolve => server.close(resolve));
+      await rm(dir, { recursive: true, force: true });
+    }
+  };
+}
+
+test('Haru end-to-end: auth, invite codes, DMs, Group Chats, Chat, Planner, Calls, and no wake-up', async () => {
+  const fx = await startFixture();
+  try {
+    const anon = fx.client();
+    const health = await anon.req('/healthz');
+    assert.equal(health.status, 200);
+    assert.equal(health.data.ok, true);
+    assert.equal(health.data.app, 'haru');
+
+    const unauth = await anon.req('/api/haru/conversations');
+    assert.equal(unauth.status, 401);
+
+    // Admin login
+    const admin = fx.client();
+    const loginRes = await admin.req('/api/haru/auth/login', { username: 'admin', password: 'test-admin-password' });
+    assert.equal(loginRes.status, 200);
+    assert.equal(loginRes.data.user.role, 'admin');
+
+    // Invite code creation & validation
+    const badReg = await fx.client().req('/api/haru/auth/register', {
+      inviteCode: 'HARU-FAKE-0000', username: 'intruder', displayName: 'Intruder', password: 'password123'
+    });
+    assert.equal(badReg.status, 403);
+
+    const inv1 = await admin.req('/api/haru/invites', { maxUses: 1, expiresInDays: 7, note: 'For Alex' });
+    assert.equal(inv1.status, 201);
+    const code1 = inv1.data.invite.code;
+    assert.match(code1, /^HARU-[A-F0-9]{4}-[A-F0-9]{4}$/);
+
+    // Alex registers with invite code
+    const alex = fx.client();
+    const regAlex = await alex.req('/api/haru/auth/register', {
+      inviteCode: code1, username: 'alex', displayName: 'Alex Rivera', password: 'alex-password'
+    });
+    assert.equal(regAlex.status, 201);
+    assert.equal(regAlex.data.user.username, 'alex');
+
+    // Exhausted invite code is rejected
+    const reused = await fx.client().req('/api/haru/auth/register', {
+      inviteCode: code1, username: 'sam', displayName: 'Sam', password: 'sam-password'
+    });
+    assert.equal(reused.status, 403);
+
+    // Non-admin cannot create invite codes
+    const forbiddenInv = await alex.req('/api/haru/invites', { maxUses: 5 });
+    assert.equal(forbiddenInv.status, 403);
+
+    // Revoked invite code is rejected
+    const invRev = await admin.req('/api/haru/invites', { maxUses: 2 });
+    await admin.req('/api/haru/invites/revoke', { code: invRev.data.invite.code });
+    const revAttempt = await fx.client().req('/api/haru/auth/register', {
+      inviteCode: invRev.data.invite.code, username: 'sam', displayName: 'Sam', password: 'sam-password'
+    });
+    assert.equal(revAttempt.status, 403);
+
+    // Valid invite for Sam & Jordan
+    const inv2 = await admin.req('/api/haru/invites', { maxUses: 2 });
+    const sam = fx.client();
+    const regSam = await sam.req('/api/haru/auth/register', {
+      inviteCode: inv2.data.invite.code, username: 'sam', displayName: 'Sam Chen', password: 'sam-password'
+    });
+    assert.equal(regSam.status, 201);
+    const jordan = fx.client();
+    await jordan.req('/api/haru/auth/register', {
+      inviteCode: inv2.data.invite.code, username: 'jordan', displayName: 'Jordan', password: 'jordan-password'
+    });
+
+    // 1-on-1 DM creation & deduplication
+    const dm1 = await admin.req('/api/haru/conversations/dm', { target: 'alex' });
+    assert.equal(dm1.status, 200);
+    const dm2 = await alex.req('/api/haru/conversations/dm', { target: 'admin' });
+    assert.equal(dm2.data.conversation.id, dm1.data.conversation.id);
+    const dmId = dm1.data.conversation.id;
+
+    // Non-member (sam) cannot read admin<->alex DM
+    const dmLeak = await sam.req(`/api/haru/c/${dmId}/feed`);
+    assert.equal(dmLeak.status, 404);
+
+    // Group Chat creation (admin, alex, sam)
+    const grp = await admin.req('/api/haru/conversations/group', { name: 'Weekend Crew', members: ['alex', 'sam'] });
+    assert.equal(grp.status, 201);
+    const grpId = grp.data.conversation.id;
+    assert.deepEqual(grp.data.conversation.members.sort(), ['admin', 'alex', 'sam']);
+
+    // Non-member (jordan) cannot read group chat
+    assert.equal((await jordan.req(`/api/haru/c/${grpId}/feed`)).status, 404);
+
+    // Send message in Group Chat & check multi-member unread + reactions + edit + pin + search
+    const sent = await admin.req(`/api/haru/c/${grpId}/send`, { nonce: hexId(), text: 'Hey crew check https://example.com tonight!' });
+    assert.equal(sent.status, 200);
+    const msgId = sent.data.id;
+
+    // Both alex and sam see 1 unread; alex reading clears alex's unread without clearing sam's!
+    assert.equal((await alex.req(`/api/haru/c/${grpId}/badge`)).data.unread, 1);
+    assert.equal((await sam.req(`/api/haru/c/${grpId}/badge`)).data.unread, 1);
+    await alex.req(`/api/haru/c/${grpId}/receipt`, { ids: [msgId], read: true });
+    assert.equal((await alex.req(`/api/haru/c/${grpId}/badge`)).data.unread, 0);
+    assert.equal((await sam.req(`/api/haru/c/${grpId}/badge`)).data.unread, 1);
+
+    // Multi-user reactions & pins & search
+    assert.equal((await alex.req(`/api/haru/c/${grpId}/react`, { id: msgId, emoji: '🔥' })).status, 200);
+    assert.equal((await sam.req(`/api/haru/c/${grpId}/react`, { id: msgId, emoji: '❤️' })).status, 200);
+    assert.equal((await alex.req(`/api/haru/c/${grpId}/pin`, { id: msgId, pinned: true })).status, 200);
+    const searchRes = await sam.req(`/api/haru/c/${grpId}/search?filter=links`);
+    assert.equal(searchRes.status, 200);
+    assert.equal(searchRes.data.results.length, 1);
+    assert.equal(searchRes.data.results[0].id, msgId);
+
+    // Wake-up endpoints are completely stripped (404)
+    const wakeRes = await admin.req(`/api/haru/c/${dmId}/wake`, { nonce: hexId(), sentAt: Date.now() });
+    assert.equal(wakeRes.status, 404);
+
+    // Global animated GIF profile picture shared across rooms
+    const gifHeader = Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00\x3b', 'binary').toString('base64');
+    const profRes = await alex.req('/api/haru/profile', { type: 'image/gif', data: gifHeader });
+    assert.equal(profRes.status, 200);
+    assert.equal(profRes.data.type, 'image/gif');
+    const dmProf = await admin.req(`/api/haru/c/${dmId}/profiles`);
+    assert.equal(dmProf.data.profiles.alex, profRes.data.revision);
+    const grpProf = await sam.req(`/api/haru/c/${grpId}/profiles`);
+    assert.equal(grpProf.data.profiles.alex, profRes.data.revision);
+
+    // Calendar & Planner in Group Chat (multi-member + iCal feed + share to chat)
+    const planRes = await admin.req(`/api/haru/c/${grpId}/planner/event`, {
+      title: 'Ramen Night',
+      startDate: '2026-12-30',
+      startTime: '19:00',
+      endTime: '21:00',
+      owner: 'Both',
+      isDatePlan: true,
+      shareInChat: true
+    });
+    assert.equal(planRes.status, 200);
+    const feedToggle = await admin.req(`/api/haru/c/${grpId}/planner/gcal-feed`, { action: 'enable' });
+    assert.equal(feedToggle.status, 200);
+    const icsToken = feedToggle.data.calendarFeed.token;
+    const icsRes = await anon.req(`/api/haru/c/${grpId}/planner/feed/${icsToken}.ics`);
+    assert.equal(icsRes.status, 200);
+    assert.match(icsRes.data, /PRODID:-\/\/Haru\/\/Shared Calendar & Planner\/\/EN/);
+    assert.match(icsRes.data, /SUMMARY:Ramen Night/);
+
+    // Voice/Video Calls in Group Chat (admin rings, sam answers, signal, end -> call summary in chat)
+    const callId = hexId(), adminClient = hexId(), samClient = hexId();
+    assert.equal((await admin.req(`/api/haru/c/${grpId}/call/start`, { id: callId, client: adminClient, renegotiate: true })).status, 200);
+    assert.equal((await sam.req(`/api/haru/c/${grpId}/call/answer`, { id: callId, client: samClient, renegotiate: true })).status, 200);
+    assert.equal((await admin.req(`/api/haru/c/${grpId}/call/signal`, { id: callId, client: adminClient, kind: 'offer', value: { type: 'offer', sdp: 'v=0\r\n' } })).status, 200);
+    assert.equal((await sam.req(`/api/haru/c/${grpId}/call/signal`, { id: callId, client: samClient, kind: 'answer', value: { type: 'answer', sdp: 'v=0\r\n' } })).status, 200);
+    assert.equal((await sam.req(`/api/haru/c/${grpId}/call/connected`, { id: callId, client: samClient })).status, 200);
+    assert.equal((await admin.req(`/api/haru/c/${grpId}/call/end`, { id: callId, client: adminClient })).status, 200);
+
+    // Wait briefly for call summary commit and verify it's in the feed
+    await new Promise(r => setTimeout(r, 80));
+    const grpFeed = await sam.req(`/api/haru/c/${grpId}/feed`);
+    assert.ok(grpFeed.data.messages.some(m => m.call?.outcome === 'completed'));
+  } finally {
+    await fx.close();
+  }
+});
