@@ -1,0 +1,1377 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17171b">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232e7dff'/%3E%3Cstop offset='.55' stop-color='%231a6bff'/%3E%3Cstop offset='1' stop-color='%230d3ea8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M32 13.3C44.5 13.3 52.7 21.1 52.7 31.6 52.7 42.1 44.5 49.9 32 49.9 27.7 49.9 23.8 49 20.5 47.4 17.8 51.1 14.8 52.7 13.4 52.9 12.5 53 12.2 52.1 12.9 51.1 14.2 49 15.2 46.2 15.2 43.7 12.5 40.4 11.3 36.3 11.3 31.6 11.3 21.1 19.5 13.3 32 13.3ZM24.3 22.3H25.4Q26.6 22.3 26.6 23.5V29Q32 32.2 37.4 29V23.5Q37.4 22.3 38.6 22.3H39.7Q41 22.3 41 23.5V39.7Q41 41 39.7 41H38.6Q37.4 41 37.4 39.7V32.5Q32 35.6 26.6 32.5V39.7Q26.6 41 25.4 41H24.3Q23 41 23 39.7V23.5Q23 22.3 24.3 22.3Z'/%3E%3C/svg%3E">
+<title>Haru</title>
+<link rel="stylesheet" href="/chat.css?v=18">
+<link rel="stylesheet" href="/refinement.css">
+<link rel="stylesheet" href="/chat-calls.css?v=16">
+<link rel="stylesheet" href="/haru-shell.css?v=31">
+<script src="/chat-audio.js" defer></script>
+<script src="/chat.js?v=19" defer></script>
+<script src="/chat-call-media.js?v=3" defer></script>
+<script src="/chat-calls.js?v=8" defer></script>
+<script src="/haru-web-ui.js?v=5" defer></script>
+<script src="/haru-shell.js?v=25" defer></script>
+</head>
+<body class="haru-body">
+<div id="haruApp" class="haru-app">
+ <div id="haruDrawerBackdrop" class="haru-drawer-backdrop" hidden></div>
+ <aside id="haruSidebar" class="haru-sidebar" aria-label="Conversations">
+  <div class="haru-side-head">
+   <div class="haru-brand">
+    <span class="haru-brand-mark" aria-hidden="true">
+     <svg viewBox="0 0 64 64"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M32 13.3C44.5 13.3 52.7 21.1 52.7 31.6 52.7 42.1 44.5 49.9 32 49.9 27.7 49.9 23.8 49 20.5 47.4 17.8 51.1 14.8 52.7 13.4 52.9 12.5 53 12.2 52.1 12.9 51.1 14.2 49 15.2 46.2 15.2 43.7 12.5 40.4 11.3 36.3 11.3 31.6 11.3 21.1 19.5 13.3 32 13.3ZM24.3 22.3H25.4Q26.6 22.3 26.6 23.5V29Q32 32.2 37.4 29V23.5Q37.4 22.3 38.6 22.3H39.7Q41 22.3 41 23.5V39.7Q41 41 39.7 41H38.6Q37.4 41 37.4 39.7V32.5Q32 35.6 26.6 32.5V39.7Q26.6 41 25.4 41H24.3Q23 41 23 39.7V23.5Q23 22.3 24.3 22.3Z"/></svg>
+    </span>
+    <div><strong>Haru</strong><small id="haruMeLabel">Private chat</small></div>
+   </div>
+   <div class="haru-side-actions">
+    <button id="haruFriendsBtn" type="button" class="haru-icon-btn" title="Friends &amp; UID" aria-label="Friends and UID">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M19 8v6M16 11h6"/></svg>
+     <span id="haruFriendsBadge" class="haru-icon-dot" hidden></span>
+    </button>
+    <button id="haruNewChatBtn" type="button" class="haru-icon-btn is-primary" title="New chat or group" aria-label="New chat or group">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button id="haruInvitesBtn" type="button" class="haru-icon-btn" title="Invite codes" aria-label="Invite codes" hidden>
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7a4 4 0 1 0-3.8 5.2L5 18.4V21h2.6l1.7-1.7v-2h2l1.6-1.6A4 4 0 0 0 15 7Z"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button id="haruCloseDrawerBtn" type="button" class="haru-icon-btn haru-mobile-only" aria-label="Close sidebar">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+    </button>
+   </div>
+  </div>
+  <div class="haru-side-quick">
+   <button id="haruQuickNewChat" type="button" class="haru-quick-pill is-accent">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <span>New chat</span>
+   </button>
+   <button id="haruQuickFriends" type="button" class="haru-quick-pill">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 20v-1.8a3.6 3.6 0 0 0-3.6-3.6H6.6A3.6 3.6 0 0 0 3 18.2V20"/><circle cx="9" cy="7.5" r="3.2"/><path d="M18.5 8.5v5M16 11h5"/></svg>
+    <span>Friends</span>
+    <span id="haruQuickFriendsCount" class="haru-badge" hidden></span>
+   </button>
+   <button id="haruQuickPreview" type="button" class="haru-quick-pill" hidden title="Admin 1-max UI preview chat">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="12" rx="2.5"/><path d="M9 20h6M10.5 8.2 14.5 10.5l-4 2.3V8.2Z"/></svg>
+    <span>Preview</span>
+   </button>
+  </div>
+  <div class="haru-side-search">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.6 15.6 4.4 4.4"/></svg>
+   <input id="haruConvFilter" type="search" placeholder="Search chats &amp; groups…" aria-label="Search conversations" autocomplete="off">
+  </div>
+  <div id="haruConvTabs" class="haru-conv-tabs" role="tablist" aria-label="Filter chat type">
+   <span class="haru-conv-indicator" aria-hidden="true"></span>
+   <button type="button" data-conv-tab="all" role="tab" aria-selected="true">
+    <span class="haru-ct-lbl">All</span>
+    <em class="haru-tab-cnt" data-tab-cnt="all" hidden></em>
+   </button>
+   <button type="button" data-conv-tab="dm" role="tab" aria-selected="false">
+    <span class="haru-ct-lbl">Direct</span>
+    <em class="haru-tab-cnt" data-tab-cnt="dm" hidden></em>
+   </button>
+   <button type="button" data-conv-tab="group" role="tab" aria-selected="false">
+    <span class="haru-ct-lbl">Groups</span>
+    <em class="haru-tab-cnt" data-tab-cnt="group" hidden></em>
+   </button>
+   <button type="button" data-conv-tab="unread" role="tab" aria-selected="false">
+    <span class="haru-ct-lbl">Unread</span>
+    <em class="haru-tab-cnt" data-tab-cnt="unread" hidden></em>
+   </button>
+  </div>
+  <div class="haru-list-section-label">
+   <span>Messages</span>
+   <span id="haruConvCount" class="haru-count-chip">0</span>
+  </div>
+  <div id="haruConvList" class="haru-conv-list" role="list"></div>
+  <div class="haru-side-foot">
+   <button id="haruProfileBtn" type="button" class="haru-me-chip" title="Open user &amp; chat settings">
+    <span class="haru-me-avatar"><span id="haruMeInit">H</span><img id="haruMeImg" alt="" hidden><span class="haru-me-online" aria-hidden="true"></span></span>
+    <span class="haru-me-copy"><strong id="haruMeName">Account</strong><small id="haruMeHandle">@user</small></span>
+   </button>
+   <div class="haru-foot-actions">
+    <button id="haruDarkToggleBtn" type="button" class="haru-foot-icon" title="Dark mode" aria-label="Toggle priority dark mode" aria-pressed="false">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6a8.5 8.5 0 1 0 11 11Z"/></svg>
+    </button>
+    <button id="haruSideSettingsBtn" type="button" class="haru-foot-icon" title="Settings" aria-label="Settings">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.6 2.4 1.5.9 2.4-.7 2 3.5-1.8 1.7v1.8l1.8 1.7-2 3.5-2.4-.7-1.5.9-.6 2.4h-4L9.4 18l-1.5-.9-2.4.7-2-3.5 1.8-1.7v-1.8L3.5 9.1l2-3.5 2.4.7 1.5-.9z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <button id="haruLogoutBtn" type="button" class="haru-foot-icon is-danger" title="Sign out" aria-label="Sign out">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m11-9h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/></svg>
+    </button>
+   </div>
+  </div>
+ </aside>
+
+ <div class="haru-stage">
+  <section id="haruEmpty" class="haru-empty" hidden>
+   <div class="haru-empty-bar">
+    <button id="haruEmptyDrawerBtn" type="button" class="haru-drawer-toggle" aria-label="Open chats list">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h11"/></svg>
+     <span>Chats</span>
+    </button>
+    <div style="display:flex;gap:6px;align-items:center">
+     <button id="haruEmptyFriendsBtn" type="button" class="haru-ghost-btn">Friends &amp; UID</button>
+     <button id="haruEmptyInvitesBtn" type="button" class="haru-ghost-btn" hidden>Invite codes</button>
+    </div>
+   </div>
+   <div class="haru-empty-card">
+    <div class="haru-empty-icon" aria-hidden="true">
+     <svg viewBox="0 0 64 64"><path d="M22 17H42A11 11 0 0 1 53 28V33A11 11 0 0 1 42 44H26.5L17.5 49.5L19.6 42.6A11 11 0 0 1 11 33V28A11 11 0 0 1 22 17Z"/><circle cx="24.5" cy="30.5" r="2.35"/><circle cx="32" cy="30.5" r="2.35"/><circle cx="39.5" cy="30.5" r="2.35"/></svg>
+    </div>
+    <h2>Welcome to Haru</h2>
+    <p>Add friends using their 8-digit UID, start a private 1-on-1 message, or create a group chat.</p>
+    <div class="haru-empty-actions">
+     <button id="haruEmptyFriendsPrimary" type="button" class="haru-btn-primary">Add Friend (UID)</button>
+     <button id="haruEmptyNewDm" type="button" class="haru-btn-secondary">New Chat</button>
+     <button id="haruEmptyNewGroup" type="button" class="haru-btn-secondary">Create Group</button>
+     <button id="haruEmptyPreview" type="button" class="haru-btn-secondary" hidden>UI Preview</button>
+    </div>
+   </div>
+  </section>
+
+  <main id="haruChatMain">
+   <header>
+    <button id="haruOpenDrawerBtn" type="button" class="haru-drawer-toggle" aria-label="Open chats list">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h11"/></svg>
+     <span id="haruTotalUnread" class="haru-badge" hidden></span>
+    </button>
+    <h1>Haru</h1>
+    <button id="settings" type="button">Settings</button>
+   </header>
+   <section class="partner">
+    <div><strong id="partner">Haru</strong><small id="presence" role="status">Connecting…</small></div>
+    <button id="haruGroupInfoBtn" type="button" class="hj-icon-button" aria-label="Group members" title="Group info" hidden>
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a3.5 3.5 0 0 1 0 6.74"/></svg>
+    </button>
+    <button id="chatSearch" type="button" class="hj-icon-button hj-chat-search" aria-label="Search messages" title="Search messages" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <button id="call" type="button" aria-label="Start voice call" title="Voice call" aria-haspopup="dialog" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h4l2 5-3 2a13 13 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2Z"/></svg></button>
+   </section>
+   <div>
+    <section id="call-strip" aria-label="Active voice call" hidden>
+     <button type="button" data-strip="expand" aria-label="Expand voice call" aria-haspopup="dialog">
+      <span class="call-strip-avatar" aria-hidden="true"><span></span><img alt="" hidden></span>
+      <span class="call-strip-copy">
+       <strong>Voice call</strong>
+       <span class="call-strip-info"><time hidden></time><span class="call-strip-phase" role="status"></span></span>
+      </span>
+      <span class="call-strip-open" aria-hidden="true"><svg class="call-strip-expand" viewBox="0 0 24 24"><path d="m7 14 5-5 5 5"/></svg></span>
+     </button>
+     <div class="call-strip-controls">
+      <button type="button" data-strip="mute" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/><path class="call-mute-slash" d="m3 3 18 18"/></svg></button>
+      <button type="button" data-strip="hangup" aria-label="Hang up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15a2 2 0 0 1-1-3 15 15 0 0 1 20 0 2 2 0 0 1-1 3l-3 1-2-4a13 13 0 0 0-8 0l-2 4z"/></svg></button>
+     </div>
+    </section>
+    <section id="voice-lounge" class="voice-lounge" aria-label="Group voice room" hidden>
+     <div class="vl-main">
+      <span class="vl-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h3.5l4.5 4V6L7.5 10H4Zm12.5-1.5a5 5 0 0 1 0 7m2.8-9.5a8.5 8.5 0 0 1 0 12"/></svg></span>
+      <div id="vlAvatars" class="vl-avatars" aria-hidden="true"></div>
+      <div class="vl-copy">
+       <strong id="vlTitle">Voice Lounge</strong>
+       <small id="vlStatus">Waiting for others to join…</small>
+      </div>
+     </div>
+     <div class="vl-actions">
+      <button id="vlJoinBtn" type="button" class="vl-btn is-join">Join Voice</button>
+      <button id="vlOpenBtn" type="button" class="vl-btn is-open" hidden>Open</button>
+      <button id="vlLeaveBtn" type="button" class="vl-btn is-leave" hidden>Leave</button>
+     </div>
+    </section>
+    <div id="status" role="status" aria-live="polite"></div>
+    <p id="call-feedback" role="status" hidden></p>
+   </div>
+   <section id="history" aria-label="Conversation">
+    <button id="older" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg><span>Earlier messages</span></button>
+    <div id="messages"></div>
+   </section>
+   <section id="haruPreviewBar" class="haru-preview-bar" aria-label="UI preview simulator" hidden>
+    <div class="haru-preview-switch" role="group" aria-label="Send messages as">
+     <button id="haruPreviewAsMe" type="button" aria-pressed="true">You</button>
+     <button id="haruPreviewAsBot" type="button" aria-pressed="false">Haru Preview</button>
+    </div>
+    <div class="haru-preview-tools">
+     <button id="haruPreviewTypingBtn" type="button" title="Simulate partner typing indicator">Typing</button>
+     <button id="haruPreviewSeenBtn" type="button" title="Mark your messages as seen">Mark seen</button>
+     <button id="haruPreviewSampleBtn" type="button" title="Send a quick simulated incoming reply">Quick reply</button>
+     <button id="haruPreviewReactBtn" type="button" title="React to the latest message as preview user">React</button>
+     <button id="haruPreviewRenameBtn" type="button" title="Rename preview partner">Rename</button>
+     <button id="haruPreviewDeleteBtn" type="button" class="is-danger" title="Delete this preview conversation">Delete</button>
+    </div>
+   </section>
+   <form id="compose">
+    <button id="jumpLatest" type="button" class="chat-jump-latest" hidden aria-label="Jump to latest messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span class="chat-jump-count" hidden></span></button>
+    <section class="chat-recording" aria-label="Voice recording" hidden><button type="button" data-record="cancel" aria-label="Discard recording"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button><div class="chat-record-signal"><span>Recording <time role="timer">0:00</time></span><span class="chat-wave-bars" aria-hidden="true"></span></div><button type="button" data-record="stop" aria-label="Finish recording"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7.5" y="7.5" width="9" height="9" rx="2"/></svg></button></section>
+    <div id="editControls" hidden><strong>Editing message</strong><button id="cancelEdit" type="button">Cancel</button><small id="editStatus" role="status"></small></div>
+    <div id="draftInfo" hidden><div class="chat-draft-preview"></div><button id="clear" type="button">Clear</button></div>
+    <label class="attach" aria-label="Attach a file">＋<input id="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp,audio/mp4,audio/ogg,audio/webm,application/pdf,text/plain"></label>
+    <textarea id="text" rows="1" maxlength="5000" aria-label="Message" placeholder="Write a message…"></textarea>
+    <button id="voice" type="button">Record</button>
+    <button class="primary" id="send">Send</button>
+   </form>
+  </main>
+ </div>
+</div>
+
+<section id="haruAuth" class="haru-auth" hidden aria-label="Sign in to Haru">
+ <div class="haru-auth-split">
+  <aside class="haru-auth-stage" aria-hidden="true">
+   <div class="haru-auth-planes"></div>
+   <div class="haru-auth-stage-center">
+    <span class="haru-auth-logo-tile">
+     <svg viewBox="0 0 64 64">
+      <g class="haru-logo-bubble">
+       <path fill="#ffffff" d="M32 13.3C44.5 13.3 52.7 21.1 52.7 31.6 52.7 42.1 44.5 49.9 32 49.9 27.7 49.9 23.8 49 20.5 47.4 17.8 51.1 14.8 52.7 13.4 52.9 12.5 53 12.2 52.1 12.9 51.1 14.2 49 15.2 46.2 15.2 43.7 12.5 40.4 11.3 36.3 11.3 31.6 11.3 21.1 19.5 13.3 32 13.3Z"/>
+       <rect class="haru-h-left" x="23.0" y="22.3" width="3.6" height="18.7" rx="1.35" fill="#1a6bff"/>
+       <rect class="haru-h-right" x="37.4" y="22.3" width="3.6" height="18.7" rx="1.35" fill="#1a6bff"/>
+       <path class="haru-h-smile" d="M25.6 30.8Q32 35.6 38.4 30.8" fill="none" stroke="#1a6bff" stroke-width="3.45" stroke-linecap="round"/>
+      </g>
+     </svg>
+    </span>
+    <h1 class="haru-auth-wordmark">haru</h1>
+    <p class="haru-auth-tagline">Private chat</p>
+   </div>
+  </aside>
+
+  <div class="haru-auth-panel">
+   <div class="haru-auth-panel-bar">
+    <div class="haru-auth-brand is-panel-brand">
+     <span class="haru-brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M32 13.3C44.5 13.3 52.7 21.1 52.7 31.6 52.7 42.1 44.5 49.9 32 49.9 27.7 49.9 23.8 49 20.5 47.4 17.8 51.1 14.8 52.7 13.4 52.9 12.5 53 12.2 52.1 12.9 51.1 14.2 49 15.2 46.2 15.2 43.7 12.5 40.4 11.3 36.3 11.3 31.6 11.3 21.1 19.5 13.3 32 13.3ZM24.3 22.3H25.4Q26.6 22.3 26.6 23.5V29Q32 32.2 37.4 29V23.5Q37.4 22.3 38.6 22.3H39.7Q41 22.3 41 23.5V39.7Q41 41 39.7 41H38.6Q37.4 41 37.4 39.7V32.5Q32 35.6 26.6 32.5V39.7Q26.6 41 25.4 41H24.3Q23 41 23 39.7V23.5Q23 22.3 24.3 22.3Z"/></svg>
+     </span>
+     <strong>haru</strong>
+    </div>
+    <button id="haruAuthThemeBtn" type="button" class="haru-auth-theme-btn" aria-label="Switch color theme" title="Toggle dark or light mode">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6a8.5 8.5 0 1 0 11 11Z"/></svg>
+     <span>Theme</span>
+    </button>
+   </div>
+
+   <div class="haru-auth-card">
+    <div class="haru-auth-hero">
+     <span class="haru-auth-form-kicker" id="haruAuthKicker">ACCOUNT ACCESS</span>
+     <h2 id="haruAuthTitle">Welcome back</h2>
+     <p id="haruAuthSub">Sign in to rejoin your rooms and voice lounges.</p>
+    </div>
+    <div class="haru-auth-tabs" role="tablist" aria-label="Authentication mode">
+     <button type="button" id="haruTabLogin" role="tab" aria-selected="true">Sign in</button>
+     <button type="button" id="haruTabRegister" role="tab" aria-selected="false">Create account</button>
+    </div>
+    <form id="haruLoginForm" class="haru-auth-form">
+     <label class="haru-auth-field">
+      <span>Username</span>
+      <input id="haruLoginUser" type="text" autocomplete="username" required placeholder="Enter your username">
+     </label>
+     <label class="haru-auth-field">
+      <span>Password</span>
+      <div class="haru-pass-wrap">
+       <input id="haruLoginPass" type="password" autocomplete="current-password" required placeholder="Enter your password">
+       <button type="button" class="haru-pass-toggle" data-pass-for="haruLoginPass" aria-label="Show password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+       </button>
+      </div>
+     </label>
+     <label class="haru-remember-row"><input id="haruLoginRemember" type="checkbox" checked><span class="haru-remember-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></svg></span><span>Stay signed in on this device</span></label>
+     <p id="haruLoginErr" class="haru-form-error" role="alert" hidden></p>
+     <button type="submit" class="haru-btn-primary haru-auth-submit">Sign in</button>
+     <p class="haru-auth-switch">Have an invite code? <button type="button" id="haruGoRegisterLink">Create an account</button></p>
+    </form>
+    <form id="haruRegisterForm" class="haru-auth-form" hidden>
+     <div class="haru-auth-row2">
+      <label class="haru-auth-field">
+       <span>Invite code</span>
+       <input id="haruRegCode" type="text" autocomplete="off" required placeholder="HARU-XXXX-XXXX" style="text-transform:uppercase">
+      </label>
+      <label class="haru-auth-field">
+       <span>Username</span>
+       <input id="haruRegUser" type="text" autocomplete="username" required placeholder="lowercase or numbers">
+      </label>
+     </div>
+     <label class="haru-auth-field">
+      <span>Display name</span>
+      <input id="haruRegName" type="text" autocomplete="name" required placeholder="How friends see you">
+     </label>
+     <label class="haru-auth-field">
+      <span>Password</span>
+      <div class="haru-pass-wrap">
+       <input id="haruRegPass" type="password" autocomplete="new-password" required minlength="6" placeholder="At least 6 characters">
+       <button type="button" class="haru-pass-toggle" data-pass-for="haruRegPass" aria-label="Show password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+       </button>
+      </div>
+     </label>
+     <label class="haru-remember-row"><input id="haruRegRemember" type="checkbox" checked><span class="haru-remember-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></svg></span><span>Stay signed in on this device</span></label>
+     <p id="haruRegErr" class="haru-form-error" role="alert" hidden></p>
+     <button type="submit" class="haru-btn-primary haru-auth-submit">Join Haru</button>
+     <p class="haru-auth-switch">Already have an account? <button type="button" id="haruGoLoginLink">Sign in</button></p>
+    </form>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section id="chatOpening" class="chat-opening" aria-label="Connecting to Haru">
+ <div class="chat-opening-stage">
+  <div class="chat-opening-hero" aria-hidden="true">
+   <span class="chat-opening-tile">
+    <svg viewBox="0 0 64 64">
+     <g class="haru-logo-bubble">
+      <path fill="#ffffff" d="M32 13.3C44.5 13.3 52.7 21.1 52.7 31.6 52.7 42.1 44.5 49.9 32 49.9 27.7 49.9 23.8 49 20.5 47.4 17.8 51.1 14.8 52.7 13.4 52.9 12.5 53 12.2 52.1 12.9 51.1 14.2 49 15.2 46.2 15.2 43.7 12.5 40.4 11.3 36.3 11.3 31.6 11.3 21.1 19.5 13.3 32 13.3Z"/>
+      <rect class="haru-h-left" x="23.0" y="22.3" width="3.6" height="18.7" rx="1.35" fill="#1a6bff"/>
+      <rect class="haru-h-right" x="37.4" y="22.3" width="3.6" height="18.7" rx="1.35" fill="#1a6bff"/>
+      <path class="haru-h-smile" d="M25.6 30.8Q32 35.6 38.4 30.8" fill="none" stroke="#1a6bff" stroke-width="3.45" stroke-linecap="round"/>
+     </g>
+    </svg>
+   </span>
+  </div>
+  <h2 class="chat-opening-brand">haru</h2>
+  <p class="chat-opening-sub">PRIVATE CHAT</p>
+ </div>
+ <div class="chat-opening-dock">
+  <p id="chatOpeningLabel" class="chat-opening-status" role="status">Connecting…</p>
+  <div id="chatOpeningBar" class="chat-opening-bar" role="progressbar" aria-label="Connecting to Haru">
+   <span class="chat-opening-shimmer"></span>
+  </div>
+  <p id="chatOpeningDetail" class="chat-opening-detail" hidden></p>
+  <button id="chatOpeningRetry" type="button" class="chat-opening-retry" hidden>Try again</button>
+ </div>
+</section>
+
+<dialog id="options">
+ <h2>Chat settings</h2>
+ <p id="device"></p>
+ <button id="openChatmateProfile" type="button" aria-haspopup="dialog" hidden>View profile</button>
+ <button id="openProfileEdit" type="button" aria-haspopup="dialog">Edit profile &amp; account</button>
+ <button id="openFriendsFromSettings" type="button" aria-haspopup="dialog">Friends &amp; UID</button>
+ <button id="openSearch" type="button" aria-haspopup="dialog">Search messages</button>
+ <button id="openPins" type="button" aria-haspopup="dialog">Pinned messages</button>
+ <button id="openNicknames" type="button" aria-haspopup="dialog">Nicknames</button>
+ <button id="openGroupFromSettings" type="button" aria-haspopup="dialog" hidden>Group info &amp; members</button>
+ <button id="openAdminUsersFromSettings" type="button" aria-haspopup="dialog" hidden>Manage accounts</button>
+ <button id="openPreviewFromSettings" type="button" aria-haspopup="dialog" hidden>UI Preview chat</button>
+ <button id="openInvitesFromSettings" type="button" aria-haspopup="dialog" hidden>Invite codes</button>
+ <button id="native" hidden>Permissions &amp; delivery</button>
+ <form method="dialog"><button>Done</button></form>
+</dialog>
+
+<dialog id="haruFriends" class="haru-dialog haru-social-dlg" aria-labelledby="haruFriendsTitle">
+ <div class="haru-dlg-head">
+  <div class="haru-dlg-title">
+   <span class="haru-dlg-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M19 8v6M16 11h6"/></svg></span>
+   <div><h2 id="haruFriendsTitle">Friends &amp; UID</h2><p class="haru-dlg-sub">Your Haru ID, requests &amp; inner circle</p></div>
+  </div>
+  <button type="button" class="haru-icon-btn" data-close-dialog aria-label="Close"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </div>
+ <div class="haru-dlg-body haru-social-body">
+  <section class="haru-id-card" aria-label="Your Haru ID">
+   <div class="haru-id-top">
+    <span id="haruIdCardAvatar" class="haru-id-av">H</span>
+    <div class="haru-id-meta">
+     <strong id="haruIdCardName">You</strong>
+     <small id="haruIdCardHandle">@username</small>
+    </div>
+    <span class="haru-id-tag">Haru UID</span>
+   </div>
+   <div class="haru-id-bottom">
+    <code id="haruMyUidCode" class="haru-id-code">--------</code>
+    <div class="haru-id-acts">
+     <button id="haruShareUidBtn" type="button" class="haru-mini-btn">Share</button>
+     <button id="haruCopyUidBtn" type="button" class="haru-mini-btn is-primary">Copy UID</button>
+    </div>
+   </div>
+  </section>
+
+  <div id="haruSocialTabs" class="haru-social-tabs" role="tablist" aria-label="Friends sections">
+   <button type="button" data-social-tab="friends" role="tab" aria-selected="true">
+    <span>Friends</span>
+    <span id="haruSocialFriendsCount" class="haru-tab-count">0</span>
+   </button>
+   <button type="button" data-social-tab="requests" role="tab" aria-selected="false">
+    <span>Requests</span>
+    <span id="haruSocialReqCount" class="haru-tab-count is-alert" hidden>0</span>
+   </button>
+   <button type="button" data-social-tab="add" role="tab" aria-selected="false">
+    <span>Add friend</span>
+   </button>
+  </div>
+
+  <p id="haruFriendsStatus" class="haru-hint haru-social-status" role="status"></p>
+
+  <div id="haruSocialPaneFriends" class="haru-social-pane">
+   <div id="haruFriendsFilterWrap" class="haru-social-search" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="haruFriendsFilter" type="search" maxlength="40" autocomplete="off" placeholder="Search friends by name, @handle, or UID…">
+   </div>
+   <div id="haruFriendsList" class="haru-pick-list"></div>
+  </div>
+
+  <div id="haruSocialPaneRequests" class="haru-social-pane" hidden>
+   <div id="haruBondIncomingWrap" class="haru-bond-inbox" hidden>
+    <h3 class="haru-subhead">Connection invitations</h3>
+    <div id="haruBondIncomingList" class="haru-bond-req-list"></div>
+   </div>
+   <div id="haruIncomingWrap" hidden>
+    <h3 class="haru-subhead">Friend requests</h3>
+    <div id="haruIncomingList" class="haru-pick-list"></div>
+   </div>
+   <div id="haruBondOutgoingWrap" hidden>
+    <h3 class="haru-subhead">Pending connection requests</h3>
+    <div id="haruBondOutgoingList" class="haru-pick-list"></div>
+   </div>
+   <div id="haruOutgoingWrap" hidden>
+    <h3 class="haru-subhead">Sent friend requests</h3>
+    <div id="haruOutgoingList" class="haru-pick-list"></div>
+   </div>
+   <div id="haruRequestsEmpty" class="haru-social-empty" hidden>
+    <strong>All caught up</strong>
+    <p>Incoming friend requests and connection invitations appear here.</p>
+   </div>
+  </div>
+
+  <div id="haruSocialPaneAdd" class="haru-social-pane" hidden>
+   <form id="haruAddFriendForm" class="haru-add-card">
+    <div class="haru-add-head">
+     <strong>Find someone on Haru</strong>
+     <small>Enter their 8-digit UID or @username to send a request.</small>
+    </div>
+    <div class="haru-add-input-row">
+     <input id="haruAddFriendInput" type="text" maxlength="32" autocomplete="off" placeholder="e.g. 5973 7274 or @alex" aria-label="Friend UID or username" required>
+     <span id="haruAddInputKind" class="haru-add-kind" hidden>UID</span>
+    </div>
+    <button type="submit" class="haru-btn-primary haru-add-submit">Send friend request</button>
+   </form>
+   <div class="haru-add-tip">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7.5h.01"/></svg>
+    <span>Or copy your UID from the card above and send it to friends so they can add you directly.</span>
+   </div>
+  </div>
+ </div>
+</dialog>
+
+<dialog id="haruProfileEdit" class="haru-dialog haru-prof-studio" aria-labelledby="haruProfileEditTitle">
+ <div class="haru-dlg-head">
+  <div class="haru-dlg-title">
+   <span class="haru-dlg-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span>
+   <div><h2 id="haruProfileEditTitle">Profile &amp; account</h2><p class="haru-dlg-sub">Live card, identity &amp; security</p></div>
+  </div>
+  <button type="button" class="haru-icon-btn" data-close-dialog aria-label="Close"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </div>
+ <div class="haru-auth-tabs haru-seg-tabs" role="tablist" aria-label="Profile sections">
+  <button type="button" id="haruProfTabIdentity" role="tab" aria-selected="true">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+   <span>Identity</span>
+  </button>
+  <button type="button" id="haruProfTabSecurity" role="tab" aria-selected="false">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+   <span>Security</span>
+  </button>
+ </div>
+ <div class="haru-dlg-body">
+  <form id="haruProfileForm">
+   <div id="haruProfPaneIdentity" class="haru-prof-pane">
+    <section class="haru-live-card" aria-label="Live profile preview">
+     <div id="haruProfPrevCover" class="haru-live-cover haru-cover-bg" data-card-theme="indigo">
+      <img id="haruProfPrevCoverImg" class="haru-cover-img" alt="" hidden>
+      <span class="haru-cover-scrim" aria-hidden="true"></span>
+      <span class="haru-live-pill">LIVE PREVIEW</span>
+     </div>
+     <div class="haru-live-body">
+      <div class="haru-live-top">
+       <span class="haru-live-av">
+        <span id="haruProfPrevInit">H</span>
+        <img id="haruProfPrevImg" alt="" hidden>
+        <span class="haru-live-online" aria-hidden="true"></span>
+       </span>
+       <div class="haru-live-av-actions">
+        <button type="button" id="haruProfPhotoBtn" class="haru-mini-btn is-primary">Photo / GIF</button>
+        <button type="button" id="haruProfPhotoRemBtn" class="haru-mini-btn is-danger" hidden>Remove</button>
+        <input type="file" id="haruProfPhotoFile" accept="image/gif,image/jpeg,image/png,image/webp" hidden>
+       </div>
+      </div>
+      <div class="haru-live-name-row">
+       <strong id="haruProfPrevName" class="haru-live-name">Your Name</strong>
+       <span id="haruProfPrevTagline" class="haru-tagline-pill" hidden></span>
+      </div>
+      <small id="haruProfPrevHandle" class="haru-live-handle">@username</small>
+      <p id="haruProfPrevBio" class="haru-live-bio">Add a short bio or status so friends know what you’re up to.</p>
+     </div>
+    </section>
+    <div class="haru-field-block">
+     <div class="haru-field-head">
+      <label>Card background</label>
+      <div class="haru-cover-btns">
+       <button type="button" id="haruProfCoverBtn" class="haru-mini-btn">Custom photo</button>
+       <button type="button" id="haruProfCoverRemBtn" class="haru-mini-btn is-danger" hidden>Reset</button>
+       <input type="file" id="haruProfCoverFile" accept="image/jpeg,image/png,image/webp" hidden>
+      </div>
+     </div>
+     <div id="haruProfCoverSwatches" class="haru-cover-swatches" role="radiogroup" aria-label="Profile card cover theme">
+      <button type="button" data-cover-theme="indigo" aria-pressed="true"><span class="haru-cover-chip haru-cover-bg" data-card-theme="indigo"></span><small>Indigo</small></button>
+      <button type="button" data-cover-theme="aurora" aria-pressed="false"><span class="haru-cover-chip haru-cover-bg" data-card-theme="aurora"></span><small>Aurora</small></button>
+      <button type="button" data-cover-theme="sunset" aria-pressed="false"><span class="haru-cover-chip haru-cover-bg" data-card-theme="sunset"></span><small>Ember</small></button>
+      <button type="button" data-cover-theme="forest" aria-pressed="false"><span class="haru-cover-chip haru-cover-bg" data-card-theme="forest"></span><small>Forest</small></button>
+      <button type="button" data-cover-theme="rosewood" aria-pressed="false"><span class="haru-cover-chip haru-cover-bg" data-card-theme="rosewood"></span><small>Velvet</small></button>
+      <button type="button" data-cover-theme="obsidian" aria-pressed="false"><span class="haru-cover-chip haru-cover-bg" data-card-theme="obsidian"></span><small>Obsidian</small></button>
+     </div>
+    </div>
+    <div class="haru-field-block">
+     <div class="haru-field-head">
+      <label for="haruProfName">Display name</label>
+      <span id="haruProfNameCount" class="haru-char-count">0/40</span>
+     </div>
+     <input id="haruProfName" type="text" maxlength="40" required placeholder="How friends see you">
+    </div>
+    <div class="haru-field-block">
+     <div class="haru-field-head">
+      <label for="haruProfTagline">Tagline badge (optional)</label>
+      <span id="haruProfTaglineCount" class="haru-char-count">0/28</span>
+     </div>
+     <input id="haruProfTagline" type="text" maxlength="28" placeholder="e.g. Night owl · Lo-fi">
+    </div>
+    <div class="haru-field-block">
+     <div class="haru-field-head">
+      <label for="haruProfBio">Bio / status</label>
+      <span id="haruProfBioCount" class="haru-char-count">0/160</span>
+     </div>
+     <textarea id="haruProfBio" rows="2" maxlength="160" placeholder="Short bio, vibe, or current status…"></textarea>
+     <div id="haruProfMoods" class="haru-mood-chips" aria-label="Quick status presets">
+      <button type="button" data-mood="Available to chat">Available</button>
+      <button type="button" data-mood="In a game right now">In a game</button>
+      <button type="button" data-mood="Listening to music">Listening</button>
+      <button type="button" data-mood="Busy · reply later">Busy</button>
+     </div>
+    </div>
+   </div>
+   <div id="haruProfPaneSecurity" class="haru-prof-pane" hidden>
+    <div class="haru-uid-banner">
+     <div class="haru-uid-copy">
+      <small>Your Haru UID</small>
+      <code id="haruProfUidCode">--------</code>
+     </div>
+     <button id="haruProfCopyUidBtn" type="button" class="haru-mini-btn is-primary">Copy UID</button>
+    </div>
+    <div class="haru-acct-meta-grid">
+     <div class="haru-acct-meta-cell"><small>Handle</small><strong id="haruProfMetaHandle">@user</strong></div>
+     <div class="haru-acct-meta-cell"><small>Role</small><strong id="haruProfMetaRole">Member</strong></div>
+     <div class="haru-acct-meta-cell"><small>Member since</small><strong id="haruProfMetaJoined">—</strong></div>
+    </div>
+    <div class="haru-sec-card">
+     <div class="haru-sec-head">
+      <strong>Update password</strong>
+      <small>Leave blank to keep your current password</small>
+     </div>
+     <label class="haru-field"><span>Current password</span><input id="haruProfCurPass" type="password" autocomplete="current-password" placeholder="Enter current password"></label>
+     <label class="haru-field"><span>New password</span><input id="haruProfNewPass" type="password" autocomplete="new-password" minlength="6" placeholder="At least 6 characters"></label>
+     <label class="haru-field"><span>Confirm new password</span><input id="haruProfConfirmPass" type="password" autocomplete="new-password" minlength="6" placeholder="Re-enter new password"></label>
+    </div>
+   </div>
+   <p id="haruProfStatus" class="haru-hint" role="status"></p>
+   <div class="haru-dlg-actions">
+    <button type="button" class="haru-btn-cancel" data-close-dialog>Cancel</button>
+    <button type="submit" class="haru-btn-primary">Save changes</button>
+   </div>
+  </form>
+ </div>
+</dialog>
+
+<dialog id="haruUserProfile" class="haru-dialog haru-user-card-dlg" aria-labelledby="haruUpName">
+ <div id="haruUpBanner" class="haru-up-banner haru-cover-bg" data-card-theme="indigo">
+  <img id="haruUpCoverImg" class="haru-cover-img" alt="" hidden>
+  <span class="haru-cover-scrim" aria-hidden="true"></span>
+  <div class="haru-up-banner-pills">
+   <span id="haruUpRolePill" class="haru-up-role" hidden>Admin</span>
+   <span id="haruUpRestrictBadge" class="haru-up-restrict" hidden>Restricted</span>
+  </div>
+  <button type="button" class="haru-up-close" data-close-dialog aria-label="Close profile"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </div>
+ <div class="haru-up-content">
+  <div class="haru-up-header">
+   <span class="haru-up-avatar">
+    <span id="haruUpInit">H</span>
+    <img id="haruUpImg" alt="" hidden>
+    <span id="haruUpOnlineDot" class="haru-up-online" hidden aria-hidden="true"></span>
+   </span>
+   <button id="haruUpUidBtn" type="button" class="haru-up-uid-chip" title="Copy UID">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>
+    <span id="haruUpUidText">UID --------</span>
+   </button>
+  </div>
+  <div class="haru-up-identity">
+   <div class="haru-up-name-row">
+    <h2 id="haruUpName">User</h2>
+    <span id="haruUpPresenceBadge" class="haru-up-presence">Offline</span>
+   </div>
+   <div class="haru-up-subline">
+    <p id="haruUpHandle" class="haru-up-handle">@username</p>
+    <span id="haruUpTagline" class="haru-tagline-pill" hidden></span>
+   </div>
+  </div>
+  <div id="haruUpBondBanner" class="haru-up-bond-banner" hidden></div>
+  <div class="haru-up-bio-card">
+   <small>About</small>
+   <p id="haruUpBio">No bio added yet.</p>
+  </div>
+  <div class="haru-up-meta-row">
+   <div class="haru-up-meta-item"><small>Member since</small><strong id="haruUpJoined">—</strong></div>
+   <div class="haru-up-meta-item haru-up-conn-item">
+    <div class="haru-up-conn-head">
+     <small>Connection</small>
+     <button id="haruUpBondBtn" type="button" class="haru-bond-mini-trigger" hidden>Set bond</button>
+    </div>
+    <div class="haru-up-conn-line">
+     <strong id="haruUpRel">—</strong>
+    </div>
+   </div>
+  </div>
+  <div id="haruUpGroupsWrap" class="haru-up-groups-wrap" hidden>
+   <small>Mutual groups</small>
+   <div id="haruUpGroups" class="haru-up-groups"></div>
+  </div>
+  <p id="haruUpStatus" class="haru-hint" role="status"></p>
+  <div id="haruUpActions" class="haru-up-actions"></div>
+ </div>
+</dialog>
+
+<dialog id="haruNewChat" class="haru-dialog" aria-labelledby="haruNewChatTitle">
+ <div class="haru-dlg-head">
+  <div class="haru-dlg-title">
+   <span class="haru-dlg-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.7-.3-3.9-.9L4 20.5l1.4-4.4A8.4 8.4 0 0 1 4 11.5a8.5 8.5 0 1 1 17 0Z"/><path d="M12 8.5v6M9 11.5h6"/></svg></span>
+   <div><h2 id="haruNewChatTitle">Start a conversation</h2><p class="haru-dlg-sub">Private 1-on-1 or group chat</p></div>
+  </div>
+  <button type="button" class="haru-icon-btn" data-close-dialog aria-label="Close"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </div>
+ <div class="haru-auth-tabs haru-seg-tabs" role="tablist">
+  <button type="button" id="haruNewDmTab" role="tab" aria-selected="true">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+   <span>Direct</span>
+  </button>
+  <button type="button" id="haruNewGroupTab" role="tab" aria-selected="false">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a3.5 3.5 0 0 1 0 6.74"/></svg>
+   <span>Group</span>
+  </button>
+  <button type="button" id="haruNewPreviewTab" role="tab" aria-selected="false" hidden>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.6"/></svg>
+   <span>Preview</span>
+  </button>
+ </div>
+ <div id="haruNewDmPane" class="haru-dlg-body">
+  <div class="haru-modal-search">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+   <input id="haruDmFilterInput" type="search" placeholder="Filter friends…" aria-label="Filter friends" autocomplete="off">
+  </div>
+  <div id="haruDmUserList" class="haru-pick-list"></div>
+  <div class="haru-dlg-actions">
+   <button type="button" class="haru-btn-cancel" data-close-dialog>Cancel</button>
+   <button id="haruDmOpenFriendsBtn" type="button" class="haru-btn-secondary">Add friend by UID</button>
+  </div>
+ </div>
+ <form id="haruNewGroupPane" class="haru-dlg-body" hidden>
+  <div class="haru-group-name-card">
+   <span class="haru-group-emblem" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a3.5 3.5 0 0 1 0 6.74"/></svg></span>
+   <label class="haru-field haru-field-flex"><span>Group name</span><input id="haruGroupNameInput" type="text" maxlength="60" required placeholder="e.g. Weekend Crew"></label>
+  </div>
+  <div class="haru-subhead-row">
+   <h3 class="haru-subhead">Select friends</h3>
+   <span id="haruGroupSelCount" class="haru-count-chip">0 selected</span>
+  </div>
+  <div id="haruGroupUserList" class="haru-pick-list"></div>
+  <p id="haruGroupErr" class="haru-form-error" role="alert" hidden></p>
+  <div class="haru-dlg-actions">
+   <button type="button" class="haru-btn-cancel" data-close-dialog>Cancel</button>
+   <button type="submit" class="haru-btn-primary">Create Group</button>
+  </div>
+ </form>
+ <div id="haruNewPreviewPane" class="haru-dlg-body" hidden>
+  <div class="haru-preview-callout">
+   <strong>Admin UI Sandbox</strong>
+   <p class="haru-hint">Max 1 preview chat. Simulate incoming messages, typing, seen receipts, and reactions to test layouts and themes.</p>
+  </div>
+  <form id="haruCreatePreviewForm">
+   <label class="haru-field"><span>Preview partner name</span><input id="haruPreviewNameInput" type="text" maxlength="32" value="Haru Preview" placeholder="e.g. Haru Preview"></label>
+   <p id="haruPreviewErr" class="haru-form-error" role="alert" hidden></p>
+   <div class="haru-dlg-actions">
+    <button type="button" class="haru-btn-cancel" data-close-dialog>Cancel</button>
+    <button type="submit" class="haru-btn-primary">Create Preview</button>
+   </div>
+  </form>
+  <div id="haruPreviewExistsBox" hidden class="haru-preview-exists">
+   <p class="haru-hint" id="haruPreviewExistsNote">You already have an active UI preview chat (1/1).</p>
+   <div class="haru-dlg-actions">
+    <button id="haruDeleteExistingPreviewBtn" type="button" class="haru-btn-danger">Delete</button>
+    <button id="haruOpenExistingPreviewBtn" type="button" class="haru-btn-primary">Open preview</button>
+   </div>
+  </div>
+ </div>
+</dialog>
+
+<dialog id="haruGroupInfo" class="haru-dialog haru-gi-dlg" aria-labelledby="haruGroupInfoTitle">
+ <div class="haru-gi-hero haru-cover-bg" data-card-theme="indigo">
+  <span class="haru-cover-scrim" aria-hidden="true"></span>
+  <div class="haru-gi-hero-bar">
+   <span id="haruGiCountPill" class="haru-gi-chip">Group room</span>
+   <button type="button" class="haru-up-close" data-close-dialog aria-label="Close group info"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+  </div>
+ </div>
+ <div class="haru-gi-content">
+  <div class="haru-gi-head-block">
+   <div id="haruGiStack" class="haru-gi-stack" aria-hidden="true"></div>
+   <div class="haru-gi-title-row">
+    <div class="haru-gi-title-copy">
+     <h2 id="haruGroupInfoTitle">Group info</h2>
+     <p id="haruGiSub" class="haru-gi-sub">Shared group room</p>
+    </div>
+    <button type="button" id="haruGiQuickRename" class="haru-icon-btn" title="Rename group" aria-label="Rename group">
+     <svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    </button>
+   </div>
+  </div>
+  <div class="haru-gi-quickbar" role="group" aria-label="Group actions">
+   <button type="button" id="haruGiActVoice" class="haru-gi-act">
+    <span class="haru-gi-act-ico"><svg viewBox="0 0 24 24"><path d="M4 10v4h3.5l4.5 4V6L7.5 10H4Zm12.5-1.5a5 5 0 0 1 0 7m2.8-9.5a8.5 8.5 0 0 1 0 12"/></svg></span>
+    <span>Voice</span>
+   </button>
+   <button type="button" id="haruGiActMute" class="haru-gi-act" aria-pressed="false">
+    <span class="haru-gi-act-ico"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span>
+    <span id="haruGiActMuteLbl">Mute</span>
+   </button>
+   <button type="button" id="haruGiActPhotos" class="haru-gi-act">
+    <span class="haru-gi-act-ico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m4 15 4.5-4.5 3.5 3.5 2.5-2.5L20 16"/><circle cx="15.5" cy="9" r="1.2" fill="currentColor" stroke="none"/></svg></span>
+    <span>Photos</span>
+   </button>
+   <button type="button" id="haruGiActSearch" class="haru-gi-act">
+    <span class="haru-gi-act-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
+    <span>Search</span>
+   </button>
+   <button type="button" id="haruGiActNicks" class="haru-gi-act">
+    <span class="haru-gi-act-ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-6l-5 4v-4H4zM8 9h8m-8 3h5"/></svg></span>
+    <span>Names</span>
+   </button>
+  </div>
+  <nav id="haruGiTabs" class="haru-gi-tabs" role="tablist" aria-label="Group sections">
+   <span class="haru-gi-indicator" aria-hidden="true"></span>
+   <button type="button" data-gi-tab="members" role="tab" aria-selected="true">Members</button>
+   <button type="button" data-gi-tab="add" role="tab" aria-selected="false">Add friends</button>
+   <button type="button" data-gi-tab="manage" role="tab" aria-selected="false">Manage</button>
+  </nav>
+  <div class="haru-gi-body">
+   <div id="haruGiPaneMembers" class="haru-gi-pane">
+    <div class="haru-modal-search">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+     <input id="haruGiMemberFilter" type="search" placeholder="Filter members…" aria-label="Filter group members" autocomplete="off">
+    </div>
+    <div id="haruGroupMembersList" class="haru-pick-list"></div>
+   </div>
+   <div id="haruGiPaneAdd" class="haru-gi-pane" hidden>
+    <div id="haruGroupAddWrap">
+     <div id="haruGroupAddList" class="haru-pick-list"></div>
+    </div>
+   </div>
+   <div id="haruGiPaneManage" class="haru-gi-pane" hidden>
+    <div class="haru-sec-card">
+     <div class="haru-sec-head">
+      <strong>Group identity</strong>
+      <small>Update how this room appears for everyone</small>
+     </div>
+     <form id="haruGroupRenameForm" class="haru-inline-form">
+      <input id="haruGroupRenameInput" type="text" maxlength="60" placeholder="Group name" aria-label="Group name">
+      <button type="submit" class="haru-btn-primary">Save</button>
+     </form>
+    </div>
+    <div class="haru-sec-card haru-gi-leave-card">
+     <div class="haru-sec-head">
+      <strong>Membership</strong>
+      <small>Leave this group chat at any time</small>
+     </div>
+     <button id="haruGroupLeaveBtn" type="button" class="haru-btn-danger">Leave group</button>
+    </div>
+   </div>
+   <p id="haruGroupInfoStatus" class="haru-hint" role="status"></p>
+  </div>
+ </div>
+</dialog>
+
+<dialog id="haruBondDialog" class="haru-dialog haru-bond-dlg" aria-labelledby="haruBondTitle">
+ <div id="haruBondStage" class="haru-bond-stage" data-tier="partner">
+  <div class="haru-bond-stage-top">
+   <button type="button" class="haru-icon-btn haru-bond-close" data-close-dialog aria-label="Close connection dialog"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+  </div>
+  <div class="haru-bond-duo">
+   <div class="haru-bond-person">
+    <span class="haru-bond-av"><span id="haruBondMeInit">Y</span><img id="haruBondMeImg" alt="" hidden></span>
+    <small id="haruBondMeName">You</small>
+   </div>
+   <div class="haru-bond-bridge" aria-hidden="true">
+    <span class="haru-bond-beam"></span>
+    <span id="haruBondCrestOrb" class="haru-bond-crest-orb"></span>
+    <span class="haru-bond-beam"></span>
+   </div>
+   <div class="haru-bond-person">
+    <span class="haru-bond-av"><span id="haruBondPeerInit">F</span><img id="haruBondPeerImg" alt="" hidden></span>
+    <small id="haruBondPeerName">Friend</small>
+   </div>
+  </div>
+  <h2 id="haruBondTitle">Connection</h2>
+  <p id="haruBondSubtitle" class="haru-bond-sub">Pick a connection tier. Changes activate after both people agree.</p>
+ </div>
+ <div class="haru-bond-body">
+  <section id="haruBondConsentBox" class="haru-bond-consent-box" hidden>
+   <div class="haru-bond-consent-head">
+    <span id="haruBondConsentCrest" class="haru-bond-consent-crest" aria-hidden="true"></span>
+    <div>
+     <strong id="haruBondConsentTitle">Connection invitation</strong>
+     <small id="haruBondConsentMeta">Waiting for your response</small>
+    </div>
+   </div>
+   <p id="haruBondConsentNote" class="haru-bond-quote" hidden></p>
+   <div class="haru-dlg-actions">
+    <button type="button" id="haruBondDeclineBtn" class="haru-btn-cancel">Decline</button>
+    <button type="button" id="haruBondAcceptBtn" class="haru-btn-primary">Accept</button>
+   </div>
+  </section>
+
+  <section id="haruBondSelectBox" class="haru-bond-select-box">
+   <div id="haruBondCurrentStrip" class="haru-bond-current-strip" hidden>
+    <div class="haru-bond-current-copy">
+     <small>Current</small>
+     <strong id="haruBondCurrentLabel">Partner</strong>
+    </div>
+    <button type="button" id="haruBondRemoveBtn" class="haru-mini-btn is-danger">Remove</button>
+   </div>
+
+   <div id="haruBondTiers" class="haru-bond-tiers" role="radiogroup" aria-label="Connection tiers">
+    <button type="button" class="haru-bond-card" data-bond-tier="partner" aria-pressed="true">
+     <span class="haru-bond-card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.2 15.5a3.5 3.5 0 0 1 0-7c2.4 0 3.8 3.5 3.8 3.5s1.4 3.5 3.8 3.5a3.5 3.5 0 0 0 0-7c-2.4 0-3.8 3.5-3.8 3.5s-1.4 3.5-3.8 3.5Z"/></svg></span>
+     <span class="haru-bond-card-copy">
+      <span class="haru-bond-card-top"><strong>Partner</strong><em class="haru-bond-tag">1 slot</em></span>
+      <small>Primary connection shown on both profiles and chat</small>
+     </span>
+     <span class="haru-bond-card-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4L18 8"/></svg></span>
+    </button>
+
+    <button type="button" class="haru-bond-card" data-bond-tier="best_friends" aria-pressed="false">
+     <span class="haru-bond-card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 14.3 9.7 20.5 12 14.3 14.3 12 20.5 9.7 14.3 3.5 12 9.7 9.7Z"/></svg></span>
+     <span class="haru-bond-card-copy">
+      <span class="haru-bond-card-top"><strong>Best Friends</strong><em class="haru-bond-tag">Inner circle</em></span>
+      <small>Shared emblem displayed on both profiles and rooms</small>
+     </span>
+     <span class="haru-bond-card-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4L18 8"/></svg></span>
+    </button>
+
+    <button type="button" class="haru-bond-card" data-bond-tier="close_friends" aria-pressed="false">
+     <span class="haru-bond-card-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 7.5H7.2a4.5 4.5 0 0 0 0 9h2.3M14.5 7.5h2.3a4.5 4.5 0 0 1 0 9h-2.3M8.8 12h6.4"/></svg></span>
+     <span class="haru-bond-card-copy">
+      <span class="haru-bond-card-top"><strong>Close Friends</strong><em class="haru-bond-tag">Trusted</em></span>
+      <small>Quiet badge linking your close circle on profiles</small>
+     </span>
+     <span class="haru-bond-card-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4L18 8"/></svg></span>
+    </button>
+   </div>
+
+   <label class="haru-field">
+    <span>Note (optional)</span>
+    <input id="haruBondNoteInput" type="text" maxlength="120" placeholder="Add a short message with your request">
+   </label>
+
+   <div class="haru-bond-consent-pill">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 19 6.8v5.8c0 4.5-3 7.3-7 8.4-4-1.1-7-3.9-7-8.4V6.8L12 3.2ZM9.2 12l2 2 3.8-4"/></svg>
+    <span id="haruBondConsentHint">Requires mutual consent before appearing on either profile.</span>
+   </div>
+
+   <div class="haru-dlg-actions">
+    <button type="button" class="haru-btn-cancel" data-close-dialog>Cancel</button>
+    <button type="button" id="haruBondSendBtn" class="haru-btn-primary">Send request</button>
+   </div>
+  </section>
+
+  <p id="haruBondStatus" class="haru-hint" role="status"></p>
+ </div>
+</dialog>
+
+<dialog id="haruAdminUsers" class="haru-dialog haru-admin-users-dlg" aria-labelledby="haruAdminUsersTitle">
+ <div class="haru-dlg-head">
+  <div class="haru-dlg-title">
+   <span class="haru-dlg-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v6c0 5-3.4 8-7 9-3.6-1-7-4-7-9V6l7-3ZM9.5 11.5 11.2 13.2 14.8 9.6"/></svg></span>
+   <div><h2 id="haruAdminUsersTitle">Moderation console</h2><p class="haru-dlg-sub">Account access, cooldowns &amp; enforcement</p></div>
+  </div>
+  <button type="button" class="haru-icon-btn" data-close-dialog aria-label="Close"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </div>
+ <div class="haru-dlg-body">
+  <div class="haru-mod-kpi-row" aria-label="Account summary">
+   <div class="haru-mod-kpi"><small>Total</small><strong id="haruModKpiTotal">0</strong></div>
+   <div class="haru-mod-kpi is-ok"><small>Active</small><strong id="haruModKpiActive">0</strong></div>
+   <div class="haru-mod-kpi is-warn"><small>Restricted</small><strong id="haruModKpiRestr">0</strong></div>
+  </div>
+  <section id="haruAdminModDrawer" class="haru-mod-studio" hidden aria-label="Enforcement studio">
+   <div class="haru-mod-studio-head">
+    <div class="haru-mod-target-wrap">
+     <span id="haruAdminModAv" class="haru-me-avatar">U</span>
+     <div>
+      <strong id="haruAdminModTarget">User</strong>
+      <small id="haruAdminModSub">@username</small>
+     </div>
+    </div>
+    <button type="button" id="haruAdminModCancel" class="haru-mini-btn is-cancel">Directory</button>
+   </div>
+   <div id="haruAdminModSeverity" class="haru-mod-sev-grid" role="radiogroup" aria-label="Restriction type">
+    <button type="button" class="haru-mod-sev-card" data-sev="cooldown" aria-pressed="true">
+     <span class="haru-mod-sev-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+     <strong>Cooldown</strong>
+     <small>1h to 24h pause</small>
+    </button>
+    <button type="button" class="haru-mod-sev-card" data-sev="suspend" aria-pressed="false">
+     <span class="haru-mod-sev-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></span>
+     <strong>Suspension</strong>
+     <small>7 to 30 days</small>
+    </button>
+    <button type="button" class="haru-mod-sev-card" data-sev="ban" aria-pressed="false">
+     <span class="haru-mod-sev-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m6.2 6.2 11.6 11.6"/></svg></span>
+     <strong>Permanent Ban</strong>
+     <small>Indefinite block</small>
+    </button>
+   </div>
+   <div id="haruAdminModPresets" class="haru-mod-presets" role="group" aria-label="Duration">
+    <button type="button" data-mod-action="disable" data-mod-hours="1" aria-pressed="false">1 hour</button>
+    <button type="button" data-mod-action="disable" data-mod-hours="6" aria-pressed="false">6 hours</button>
+    <button type="button" data-mod-action="disable" data-mod-hours="24" aria-pressed="true">24 hours</button>
+    <button type="button" data-mod-action="disable" data-mod-hours="168" aria-pressed="false">7 days</button>
+    <button type="button" data-mod-action="disable" data-mod-hours="720" aria-pressed="false">30 days</button>
+   </div>
+   <div class="haru-field-block">
+    <div class="haru-field-head">
+     <label for="haruAdminModReason">Reason shown on sign-in</label>
+    </div>
+    <div id="haruAdminModTemplates" class="haru-mood-chips" aria-label="Quick reason templates">
+     <button type="button" data-reason="Cooling-off break">Cooldown</button>
+     <button type="button" data-reason="Spam or message flooding">Spam</button>
+     <button type="button" data-reason="Community guideline violation">Guidelines</button>
+     <button type="button" data-reason="Pending admin review">Review</button>
+    </div>
+    <input id="haruAdminModReason" type="text" maxlength="140" placeholder="Optional note shown to the user if they try to sign in…">
+   </div>
+   <div class="haru-mod-preview-card">
+    <small>Sign-in screen preview</small>
+    <p id="haruAdminModPreview">This account will be temporarily disabled for 24 hours and active sessions will be signed out immediately.</p>
+   </div>
+   <div class="haru-dlg-actions">
+    <button type="button" id="haruAdminModRestoreBtn" class="haru-btn-secondary" hidden>Restore access</button>
+    <button type="button" id="haruAdminModApplyBtn" class="haru-btn-primary">Disable for 24 hours</button>
+   </div>
+  </section>
+
+  <div id="haruAdminDirectoryWrap" class="haru-mod-dir-wrap">
+   <div class="haru-modal-search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="haruAdminUserSearch" type="search" placeholder="Search by name, @handle, or UID…" aria-label="Search accounts" autocomplete="off">
+   </div>
+   <div id="haruAdminUserTabs" class="haru-admin-filter-row" role="tablist" aria-label="Filter account status">
+    <button type="button" data-au-tab="all" role="tab" aria-selected="true">All</button>
+    <button type="button" data-au-tab="active" role="tab" aria-selected="false">Active</button>
+    <button type="button" data-au-tab="restricted" role="tab" aria-selected="false">Restricted</button>
+    <span id="haruAdminUserCount" class="haru-count-chip">0</span>
+   </div>
+   <div id="haruAdminUserList" class="haru-pick-list"></div>
+  </div>
+  <p id="haruAdminUserStatus" class="haru-hint" role="status"></p>
+ </div>
+</dialog>
+
+<dialog id="haruInvites" class="haru-dialog haru-invites-dlg" aria-labelledby="haruInvitesTitle">
+ <div class="haru-dlg-head">
+  <div class="haru-dlg-title">
+   <span class="haru-dlg-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 7a4 4 0 1 0-3.8 5.2L5 18.4V21h2.6l1.7-1.7v-2h2l1.6-1.6A4 4 0 0 0 15 7Z"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/></svg></span>
+   <div><h2 id="haruInvitesTitle">Invite passes</h2><p class="haru-dlg-sub">Issue private sign-up codes for your circle</p></div>
+  </div>
+  <button type="button" class="haru-icon-btn" data-close-dialog aria-label="Close"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </div>
+ <div class="haru-dlg-body haru-inv-body">
+  <div class="haru-inv-kpis" aria-label="Invite summary">
+   <div class="haru-inv-kpi"><strong id="haruInvKpiActive">0</strong><small>Active</small></div>
+   <div class="haru-inv-kpi"><strong id="haruInvKpiClaimed">0</strong><small>Claimed</small></div>
+   <div class="haru-inv-kpi"><strong id="haruInvKpiOpen">0</strong><small>Seats open</small></div>
+  </div>
+
+  <form id="haruInviteCreateForm" class="haru-inv-builder">
+   <label class="haru-field">
+    <span>Label (optional)</span>
+    <input id="haruInviteNote" type="text" maxlength="80" placeholder="e.g. For Alex, Friday squad">
+   </label>
+
+   <div class="haru-inv-preset-group">
+    <div class="haru-inv-preset-head">
+     <span>Max uses</span>
+     <span id="haruInvUsesSummary" class="haru-inv-preset-val">1 person</span>
+    </div>
+    <div id="haruInvUsesChips" class="haru-inv-chips" role="group" aria-label="Max uses presets">
+     <button type="button" data-inv-uses="1" aria-pressed="true">1</button>
+     <button type="button" data-inv-uses="3" aria-pressed="false">3</button>
+     <button type="button" data-inv-uses="5" aria-pressed="false">5</button>
+     <button type="button" data-inv-uses="10" aria-pressed="false">10</button>
+     <button type="button" data-inv-uses="custom" aria-pressed="false">Custom</button>
+    </div>
+    <input id="haruInviteUses" class="haru-inv-custom-num" type="number" min="1" max="50" value="1" aria-label="Custom max uses" hidden>
+   </div>
+
+   <div class="haru-inv-preset-group">
+    <div class="haru-inv-preset-head">
+     <span>Expiration</span>
+     <span id="haruInvDaysSummary" class="haru-inv-preset-val">14 days</span>
+    </div>
+    <div id="haruInvDaysChips" class="haru-inv-chips" role="group" aria-label="Expiration presets">
+     <button type="button" data-inv-days="1" aria-pressed="false">24h</button>
+     <button type="button" data-inv-days="7" aria-pressed="false">7d</button>
+     <button type="button" data-inv-days="14" aria-pressed="true">14d</button>
+     <button type="button" data-inv-days="30" aria-pressed="false">30d</button>
+     <button type="button" data-inv-days="0" aria-pressed="false">Never</button>
+    </div>
+    <input id="haruInviteDays" type="number" min="0" max="365" value="14" hidden>
+   </div>
+
+   <button type="submit" class="haru-btn-primary haru-inv-submit">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <span>Generate invite pass</span>
+   </button>
+  </form>
+
+  <section id="haruInviteSpotlight" class="haru-inv-spotlight" hidden aria-live="polite">
+   <div class="haru-inv-spot-top">
+    <span class="haru-inv-spot-tag">Ready to share</span>
+    <small id="haruInviteSpotMeta"></small>
+   </div>
+   <code id="haruInviteSpotCode" class="haru-inv-spot-code"></code>
+   <div class="haru-inv-spot-acts">
+    <button type="button" id="haruInviteSpotCopy" class="haru-mini-btn is-primary">Copy code</button>
+    <button type="button" id="haruInviteSpotCopyMsg" class="haru-mini-btn">Copy invite message</button>
+   </div>
+  </section>
+
+  <p id="haruInviteStatus" class="haru-hint haru-social-status" role="status"></p>
+
+  <div class="haru-inv-ledger-head">
+   <div class="haru-inv-ledger-title">
+    <h3 class="haru-subhead">Issued passes</h3>
+    <span id="haruInviteCount" class="haru-count-chip">0</span>
+   </div>
+   <div id="haruInviteFilters" class="haru-inv-filter-pills" role="tablist" aria-label="Filter invite passes">
+    <button type="button" data-inv-filter="active" role="tab" aria-selected="true">Active</button>
+    <button type="button" data-inv-filter="all" role="tab" aria-selected="false">All</button>
+    <button type="button" data-inv-filter="spent" role="tab" aria-selected="false">Past</button>
+   </div>
+  </div>
+  <div id="haruInviteList" class="haru-invite-list"></div>
+ </div>
+</dialog>
+
+<dialog id="haruNicknames" class="haru-dialog" aria-labelledby="haruNicknamesTitle">
+ <div class="haru-dlg-head">
+  <div class="haru-dlg-title">
+   <span class="haru-dlg-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-6l-5 4v-4H4zM8 9h8m-8 3h5"/></svg></span>
+   <div><h2 id="haruNicknamesTitle">Nicknames</h2><p class="haru-dlg-sub">Custom names inside this chat</p></div>
+  </div>
+  <button type="button" class="haru-icon-btn" data-close-dialog aria-label="Close"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </div>
+ <form id="haruNicknamesForm" class="haru-dlg-body">
+  <div id="haruNicknamesList" class="haru-nick-list"></div>
+  <p id="haruNicknamesStatus" class="haru-hint" role="status"></p>
+  <div class="haru-dlg-actions">
+   <button type="button" class="haru-btn-cancel" data-close-dialog>Cancel</button>
+   <button type="submit" class="haru-btn-primary">Save</button>
+  </div>
+ </form>
+</dialog>
+
+<dialog id="search" aria-labelledby="search-title">
+ <div class="pin-head chat-search-head">
+  <button type="button" id="search-back" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+  <h2 id="search-title">Search messages</h2>
+  <span id="search-count" class="chat-search-count" hidden></span>
+ </div>
+ <form id="search-form" class="chat-search-form" role="search">
+  <div class="chat-search-box">
+   <svg class="chat-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+   <input id="search-input" type="search" maxlength="120" autocomplete="off" placeholder="Search messages or files…" aria-label="Search messages">
+   <button type="button" id="search-clear" class="chat-search-clear" hidden aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+  </div>
+ </form>
+ <div id="search-tools" class="chat-search-tools">
+  <div id="search-filters" class="chat-search-filters" role="group" aria-label="Filter messages">
+   <button type="button" data-filter="all" aria-pressed="true">All</button>
+   <button type="button" data-filter="media" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m4.5 16 4.2-4.2 3.2 3.2 2.4-2.4 5.2 4.4"/><circle cx="15.5" cy="9" r="1.2" fill="currentColor" stroke="none"/></svg><span>Photos</span></button>
+   <button type="button" data-filter="voice" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span>Voice</span></button>
+   <button type="button" data-filter="links" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 1 0-6.4l2.2-2.2a4.5 4.5 0 0 1 6.4 6.4l-1.3 1.3M14 10a4.5 4.5 0 0 1 0 6.4l-2.2 2.2a4.5 4.5 0 0 1-6.4-6.4l1.3-1.3"/></svg><span>Links</span></button>
+   <button type="button" data-filter="files" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5H14l4.5 4.5V19a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5ZM14 3.5V8h4.5"/></svg><span>Files</span></button>
+  </div>
+  <button type="button" id="search-jump-date" class="chat-search-date-btn" aria-haspopup="dialog" aria-label="Jump to date">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
+   <span>Date</span>
+  </button>
+ </div>
+ <div id="search-list"></div>
+ <div id="search-status" role="status"></div>
+</dialog>
+
+<dialog id="jumpDateDialog" class="chat-date-sheet" aria-labelledby="jumpDateTitle">
+ <div class="chat-date-head">
+  <div><h2 id="jumpDateTitle">Jump to date</h2><p id="jumpDateHint">Pick a day in your chat</p></div>
+  <button type="button" id="jumpDateClose" class="chat-date-close" aria-label="Close date picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+ </div>
+ <div id="jumpDateQuick" class="chat-date-quick">
+  <button type="button" data-quick="today">Today</button>
+  <button type="button" data-quick="yesterday">Yesterday</button>
+  <button type="button" data-quick="week">7 days ago</button>
+  <button type="button" data-quick="first" hidden>Start of chat</button>
+ </div>
+ <div class="chat-date-nav">
+  <button type="button" id="jumpDatePrev" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button>
+  <strong id="jumpDateMonth"></strong>
+  <button type="button" id="jumpDateNext" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
+ </div>
+ <div class="chat-date-weekdays" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+ <div id="jumpDateGrid" class="chat-date-grid"></div>
+ <p id="jumpDateStatus" class="chat-date-status" role="status"></p>
+</dialog>
+
+<dialog id="chatLightbox" class="chat-lightbox" aria-label="Photo viewer">
+ <div class="chat-lb-head">
+  <button type="button" id="chatLbClose" class="chat-lb-icon" aria-label="Close photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+  <div class="chat-lb-copy"><strong id="chatLbCount"></strong><small id="chatLbMeta"></small></div>
+  <button type="button" id="chatLbZoom" class="chat-lb-icon" aria-label="Reset zoom" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+ </div>
+ <div id="chatLbStage" class="chat-lb-stage">
+  <button type="button" id="chatLbPrev" class="chat-lb-nav chat-lb-prev" aria-label="Previous photo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+  <div id="chatLbWrap" class="chat-lb-wrap"><img id="chatLbImg" alt="" draggable="false"></div>
+  <button type="button" id="chatLbNext" class="chat-lb-nav chat-lb-next" aria-label="Next photo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+ </div>
+ <div id="chatLbStrip" class="chat-lb-strip" hidden></div>
+ <div class="chat-lb-actions">
+  <a id="chatLbDownload" class="chat-lb-btn is-primary" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11.5m-4-3.8L12 15.8l4-4.1M5 19.5h14"/></svg><span>Download</span></a>
+ </div>
+</dialog>
+
+<dialog id="pins" aria-labelledby="pins-title">
+ <div class="pin-head">
+  <button type="button" aria-label="Back to Chat settings" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+  <h2 id="pins-title">Pinned messages</h2>
+ </div>
+ <div id="pin-list"></div>
+ <div id="pin-status" role="status"></div>
+</dialog>
+
+<dialog id="call-sheet" aria-labelledby="call-name">
+ <div class="call-atmosphere" aria-hidden="true"></div>
+ <div class="call-top-bar">
+  <button type="button" data-call="minimize" aria-label="Minimize call" hidden>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>Chat</span>
+  </button>
+  <div class="call-top-pill" hidden aria-hidden="true"><span class="call-state-dot"></span><span class="call-top-name"></span><time hidden></time></div>
+  <div class="call-input" hidden>
+   <button type="button" id="call-input-toggle" aria-label="Microphone input" aria-expanded="false" aria-controls="call-input-panel">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></svg><span>Mic</span>
+   </button>
+   <div id="call-input-panel" hidden>
+    <div class="call-ip-head">
+     <strong>Audio input</strong>
+     <span id="call-input-mode-tag" class="call-ip-badge">Voice Activity</span>
+    </div>
+    <div class="call-ip-seg" role="tablist" aria-label="Input mode">
+     <button type="button" data-call-input-mode="vad" role="tab" aria-selected="true">Voice Activity</button>
+     <button type="button" data-call-input-mode="ptt" role="tab" aria-selected="false">Push to Talk</button>
+    </div>
+    <label for="call-input-device">Microphone</label><select id="call-input-device"></select>
+    <div class="call-ip-toggles">
+     <button type="button" id="call-opt-ns" class="call-ip-chip" aria-pressed="true">Noise filter</button>
+     <button type="button" id="call-opt-ec" class="call-ip-chip" aria-pressed="true">Echo cancel</button>
+    </div>
+    <button type="button" id="call-input-retry" aria-label="Reconnect microphone" aria-describedby="call-reconnect-description">
+     <span class="call-reconnect-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 4v5h-5M19.2 9a8 8 0 1 0 .5 6"/></svg></span>
+     <span class="call-reconnect-copy"><strong>Reconnect microphone</strong><small id="call-reconnect-description">Refresh your audio input</small></span>
+    </button>
+    <p role="status"></p>
+   </div>
+  </div>
+ </div>
+ <div class="call-person">
+  <div class="call-video-stage" hidden>
+   <div class="call-share-banner" hidden><span role="status"></span><button type="button" data-call="stop-share" hidden>Stop sharing</button></div>
+   <div class="call-video-placeholder" aria-hidden="true"></div>
+   <video class="call-remote-video" autoplay playsinline muted></video>
+   <div class="call-self" hidden><video autoplay playsinline muted></video><span>You</span><button type="button" data-call="flip-camera" aria-label="Switch camera">↻</button></div>
+  </div>
+  <div class="call-portrait-wrap" aria-hidden="true">
+   <span class="call-ring-ripple"></span><span class="call-ring-ripple call-ring-ripple-2"></span>
+   <span class="call-voice-aura call-voice-aura-2"></span><span class="call-voice-aura"></span>
+   <div class="call-portrait"><span class="call-initial"></span><img alt="" hidden></div>
+  </div>
+  <h2 id="call-name"></h2>
+  <p class="call-state"><span class="call-state-dot" aria-hidden="true"></span><span role="status"></span><time hidden></time><span class="call-eq" aria-hidden="true"><i></i><i></i><i></i></span></p>
+  <div class="call-audio-notice" hidden><span role="status"></span><button type="button" data-call="retry-mic" hidden>Reconnect mic</button><button type="button" data-call="listen" hidden>Play call audio</button></div>
+ </div>
+ <audio autoplay playsinline></audio>
+ <p class="call-media-status" role="status" hidden></p>
+ <div class="call-actions">
+  <div id="callPttWrap" class="call-ptt-wrap" hidden>
+   <button type="button" id="callPttBtn" class="call-ptt-btn" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></svg>
+    <span id="callPttLabel">Hold to talk</span>
+    <kbd class="vs-ptt-kbd">Space</kbd>
+   </button>
+  </div>
+  <div class="call-dock" hidden>
+   <button type="button" data-call="mute" aria-pressed="false" hidden><span class="call-control-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v4m-2 5h-1a3 3 0 0 1-3-3V9m-4 3a7 7 0 0 0 11 6m3-6a7 7 0 0 1-1 4M12 19v3m-4 0h8M3 3l18 18"/></svg></span><span class="call-control-label">Mute</span></button>
+   <button type="button" data-call="speaker" aria-pressed="false" hidden><span class="call-control-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></span><span class="call-control-label">Speaker</span></button>
+   <button type="button" data-call="camera" aria-pressed="false" hidden><span class="call-control-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/><path class="call-camera-slash" d="m3 3 18 18"/></svg></span><span class="call-control-label">Camera</span></button>
+   <button type="button" data-call="share" aria-pressed="false" hidden><span class="call-control-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 14V7m-3 3 3-3 3 3m-7 11h8m-4-4v4"/></svg></span><span class="call-control-label">Share</span></button>
+   <button type="button" data-call="deafen" aria-label="Deafen incoming audio" aria-pressed="false" hidden><span class="call-control-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2M3 13h4v8H5a2 2 0 0 1-2-2zM21 13h-4v8h2a2 2 0 0 0 2-2z"/><path class="call-deafen-slash" d="M2 2l20 20"/></svg></span><span class="call-control-label">Deafen</span></button>
+  </div>
+  <div class="call-primary-actions">
+   <button type="button" data-call="decline" class="call-end" hidden><span class="call-control-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15a2 2 0 0 1-1-3 15 15 0 0 1 20 0 2 2 0 0 1-1 3l-3 1-2-4a13 13 0 0 0-8 0l-2 4z"/></svg></span><span class="call-control-label">Decline</span></button>
+   <button type="button" data-call="answer" class="call-answer" hidden><span class="call-control-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h4l2 5-3 2a13 13 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2Z"/></svg></span><span class="call-control-label">Answer</span></button>
+   <button type="button" data-call="hangup" class="call-end call-hangup-pill" hidden><span class="call-control-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15a2 2 0 0 1-1-3 15 15 0 0 1 20 0 2 2 0 0 1-1 3l-3 1-2-4a13 13 0 0 0-8 0l-2 4z"/></svg></span><span class="call-control-label">End call</span></button>
+  </div>
+ </div>
+</dialog>
+
+<dialog id="voice-sheet" class="voice-sheet" aria-labelledby="voice-room-title">
+ <div class="vs-top">
+  <button type="button" id="vsMinimize" class="vs-pill-btn" aria-label="Minimize voice room">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+   <span>Chat</span>
+  </button>
+  <div class="vs-title-pill">
+   <strong id="voice-room-title">Voice Room</strong>
+   <time id="voice-room-time">0:00</time>
+  </div>
+  <span id="voice-room-count" class="vs-count-pill">1 in voice</span>
+ </div>
+ <div class="vs-stage">
+  <div id="vsSpotlight" class="vs-spotlight" hidden>
+   <div class="vs-spot-bar">
+    <span id="vsSpotLabel">Screen share</span>
+    <div class="vs-spot-actions">
+     <button type="button" id="vsFlipCam" class="vs-spot-btn" hidden aria-label="Switch camera">Flip</button>
+     <button type="button" id="vsSpotClose" class="vs-spot-btn" aria-label="Minimize spotlight">Grid</button>
+    </div>
+   </div>
+   <video id="vsSpotVideo" autoplay playsinline muted></video>
+  </div>
+  <div id="voice-grid" class="voice-grid"></div>
+  <p id="voice-wait-note" class="vs-wait-note" hidden>You’re in the voice room, other group members can drop in anytime.</p>
+  <p id="voice-sheet-status" class="vs-status" role="status" hidden></p>
+ </div>
+ <div class="vs-dock-wrap">
+  <div id="vsInputPanel" class="vs-input-panel" hidden role="region" aria-label="Voice input settings">
+   <div class="vs-ip-head">
+    <div class="vs-ip-title">
+     <strong>Audio input</strong>
+     <span id="vsInputModeBadge" class="vs-ip-badge">Voice Activity</span>
+    </div>
+    <button type="button" id="vsInputClose" class="vs-ip-close" aria-label="Close audio input settings">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+    </button>
+   </div>
+   <div class="vs-ip-meter-row">
+    <span class="vs-ip-meter-label">Mic level</span>
+    <div class="vs-ip-meter" aria-hidden="true"><span id="vsMicMeterFill" class="vs-ip-meter-fill"></span></div>
+   </div>
+   <div class="vs-ip-sec-label">Input mode</div>
+   <div class="vs-ip-modes" role="tablist" aria-label="Voice input mode">
+    <button type="button" data-vs-input-mode="vad" role="tab" aria-selected="true">
+     <strong>Voice Activity</strong>
+     <small>Auto-open mic</small>
+    </button>
+    <button type="button" data-vs-input-mode="ptt" role="tab" aria-selected="false">
+     <strong>Push to Talk</strong>
+     <small>Hold button or Space</small>
+    </button>
+   </div>
+   <div class="vs-ip-sec-row">
+    <span class="vs-ip-sec-label">Microphone</span>
+    <button type="button" id="vsMicRefresh" class="vs-ip-refresh" aria-label="Refresh microphones">Refresh</button>
+   </div>
+   <div id="vsMicList" class="vs-mic-list" role="radiogroup" aria-label="Select microphone"></div>
+   <div class="vs-ip-toggles">
+    <button type="button" id="vsOptNs" class="vs-ip-toggle" aria-pressed="true">
+     <span>Noise filter</span>
+     <span class="vs-ip-switch" aria-hidden="true"></span>
+    </button>
+    <button type="button" id="vsOptEc" class="vs-ip-toggle" aria-pressed="true">
+     <span>Echo cancel</span>
+     <span class="vs-ip-switch" aria-hidden="true"></span>
+    </button>
+   </div>
+   <p id="vsMicStatus" class="vs-ip-status" role="status"></p>
+  </div>
+  <div id="vsPttWrap" class="vs-ptt-wrap" hidden>
+   <button type="button" id="vsPttBtn" class="vs-ptt-btn" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></svg>
+    <span id="vsPttLabel">Hold to talk</span>
+    <kbd class="vs-ptt-kbd">Space</kbd>
+   </button>
+  </div>
+  <div class="vs-dock">
+   <button type="button" id="vsMute" class="vs-ctrl" aria-pressed="false" aria-label="Mute microphone">
+    <span class="vs-ctrl-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/><path class="vs-slash" d="m3 3 18 18"/></svg></span>
+    <span>Mute</span>
+   </button>
+   <button type="button" id="vsInputBtn" class="vs-ctrl" aria-expanded="false" aria-controls="vsInputPanel" aria-label="Audio input settings">
+    <span class="vs-ctrl-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M4 12h16"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/><circle cx="14" cy="12" r="2"/></svg></span>
+    <span>Input</span>
+   </button>
+   <button type="button" id="vsCamera" class="vs-ctrl" aria-pressed="false" aria-label="Toggle camera">
+    <span class="vs-ctrl-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 10 6-3v10l-6-3"/><path class="vs-cam-slash" d="m3 3 18 18"/></svg></span>
+    <span>Camera</span>
+   </button>
+   <button type="button" id="vsShare" class="vs-ctrl" aria-pressed="false" aria-label="Share screen">
+    <span class="vs-ctrl-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M12 14V7.5m-3 3 3-3 3 3M8 20h8"/></svg></span>
+    <span>Share</span>
+   </button>
+   <button type="button" id="vsDeafen" class="vs-ctrl" aria-pressed="false" aria-label="Deafen audio">
+    <span class="vs-ctrl-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2M3 13h4v8H5a2 2 0 0 1-2-2zM21 13h-4v8h2a2 2 0 0 0 2-2z"/><path class="vs-slash" d="m2 2 20 20"/></svg></span>
+    <span>Deafen</span>
+   </button>
+   <button type="button" id="vsSpeaker" class="vs-ctrl" aria-pressed="false" aria-label="Speaker" hidden>
+    <span class="vs-ctrl-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></span>
+    <span>Speaker</span>
+   </button>
+   <button type="button" id="vsLeave" class="vs-leave-btn" aria-label="Leave voice room">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15a2 2 0 0 1-1-3 15 15 0 0 1 20 0 2 2 0 0 1-1 3l-3 1-2-4a13 13 0 0 0-8 0l-2 4z"/></svg>
+    <span>Leave</span>
+   </button>
+  </div>
+ </div>
+</dialog>
+
+<dialog id="call-settings" aria-labelledby="call-settings-title">
+ <header class="tone-heading">
+  <div><h2 id="call-settings-title">Call ringtone</h2><small>Incoming calls on this device</small></div>
+  <form method="dialog"><button class="tone-icon" aria-label="Close ringtone settings" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+ </header>
+ <div class="tone-list" role="group" aria-label="Ringtones">
+  <div class="tone-row" hidden><button type="button" data-tone="socotel" aria-pressed="false">Socotel Bell</button><button type="button" class="tone-icon tone-play" data-preview="socotel" aria-label="Preview Socotel Bell"></button></div>
+  <div class="tone-row"><button type="button" data-tone="glass" aria-pressed="false">Glass Bells</button><button type="button" class="tone-icon tone-play" data-preview="glass" aria-label="Preview Glass Bells"></button></div>
+  <div class="tone-row"><button type="button" data-tone="landline" aria-pressed="false">Classic Landline</button><button type="button" class="tone-icon tone-play" data-preview="landline" aria-label="Preview Classic Landline"></button></div>
+  <div class="tone-row" id="personal-call-tone" hidden><button type="button" data-tone="custom" aria-pressed="false">Personal sound</button><button type="button" class="tone-icon tone-play" data-preview="custom" aria-label="Preview personal ringtone"></button></div>
+ </div>
+ <button type="button" class="tone-import" id="pick-call-tone" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Choose audio file</span></button>
+ <p class="tone-note" role="status"></p>
+ <button type="button" class="tone-link" id="call-android-settings" hidden>Open Android call settings</button>
+</dialog>
+
+<dialog id="originalMessage" class="chat-original" aria-labelledby="originalMessageTitle">
+ <div class="chat-original-head"><h2 id="originalMessageTitle">Edited message</h2>
+ <form method="dialog"><button aria-label="Close original message" autofocus>×</button></form></div>
+ <div class="chat-original-person"><span class="chat-original-avatar" aria-hidden="true"><span></span><img alt="" hidden></span><strong class="chat-original-author"></strong></div>
+ <section class="chat-edit-version"><h3>Original</h3><p class="chat-original-text"></p></section>
+ <section class="chat-edit-version chat-edit-current"><h3>Current</h3><p></p></section>
+</dialog>
+
+<dialog id="deleteConfirm" class="chat-confirm-sheet" aria-labelledby="deleteConfirmTitle">
+ <h2 id="deleteConfirmTitle">Delete message?</h2>
+ <p class="chat-confirm-copy">This removes the message for everyone in the chat.</p>
+ <p id="deleteConfirmPreview" class="chat-confirm-preview" hidden></p>
+ <div class="chat-confirm-actions">
+  <button type="button" id="deleteConfirmCancel" class="chat-confirm-cancel" autofocus>Cancel</button>
+  <button type="button" id="deleteConfirmOk" class="chat-confirm-danger">Delete</button>
+ </div>
+</dialog>
+</body></html>
