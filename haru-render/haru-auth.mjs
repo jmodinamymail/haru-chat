@@ -1,0 +1,791 @@
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import { fail } from './haru-store.mjs';
+
+const derive = promisify(scrypt);
+const ACCOUNTS_KEY = 'system/accounts.json';
+const INVITES_KEY = 'system/invites.json';
+const CONVS_KEY = 'system/conversations.json';
+const FRIENDS_KEY = 'system/friends.json';
+const PREVIEW_BOT = 'preview_bot';
+const SESSION_COOKIE = 'haru_session';
+const SESSION_LIFE = 90 * 24 * 60 * 60 * 1000;
+const SESSION_TEMP_LIFE = 12 * 60 * 60 * 1000;
+const SESSION_REFRESH_WINDOW = 60 * 24 * 60 * 60 * 1000;
+
+const digest = value => createHash('sha256').update(value).digest('hex');
+const jsonBytes = value => Buffer.from(JSON.stringify(value));
+const sessionKey = token => 'sessions/' + digest(token) + '.json';
+
+export function normalizeUsername(raw) {
+  return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+}
+
+export function normalizeUid(raw) {
+  return String(raw || '').replace(/[^0-9]/g, '').slice(0, 12);
+}
+
+function generateUid(usedSet) {
+  for (let i = 0; i < 64; i++) {
+    const n = 10000000 + (randomBytes(4).readUInt32BE(0) % 90000000);
+    const uid = String(n);
+    if (!usedSet.has(uid)) {
+      usedSet.add(uid);
+      return uid;
+    }
+  }
+  return String(10000000 + (Date.now() % 90000000));
+}
+
+export function validConvId(id) {
+  return typeof id === 'string' && /^[a-z0-9_-]{8,40}$/.test(id);
+}
+
+export function publicUser(u) {
+  if (!u) return null;
+  return {
+    username: u.username,
+    uid: u.uid || '',
+    displayName: u.displayName || u.username,
+    role: u.role || 'member',
+    bio: u.bio || '',
+    createdAt: u.createdAt || 0
+  };
+}
+
+async function hashPassword(password, salt = randomBytes(16).toString('hex')) {
+  const hash = (await derive(String(password), salt, 32)).toString('hex');
+  return { salt, hash };
+}
+
+async function verifyPassword(password, salt, expectedHash) {
+  try {
+    const derived = await derive(String(password), String(salt), 32);
+    const expected = Buffer.from(String(expectedHash), 'hex');
+    return derived.length === expected.length && timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+export function createHaruDirectory({ store, env, onEvent }) {
+  let writes = Promise.resolve();
+  const serialize = fn => {
+    const job = writes.then(fn);
+    writes = job.catch(() => {});
+    return job;
+  };
+
+  let accountsCache, invitesCache, convsCache, friendsCache;
+  let seeded = false;
+
+  async function loadFriends() {
+    friendsCache ??= store.json(FRIENDS_KEY).then(d => ({
+      pairs: Array.isArray(d?.pairs) ? d.pairs : [],
+      requests: Array.isArray(d?.requests) ? d.requests : []
+    })).catch(e => { friendsCache = undefined; throw e; });
+    return friendsCache;
+  }
+  async function saveFriends(data) {
+    const clean = { version: 1, pairs: data.pairs || [], requests: data.requests || [] };
+    await store.save(FRIENDS_KEY, jsonBytes(clean));
+    friendsCache = Promise.resolve(clean);
+  }
+  const pairKey = (a, b) => a < b ? [a, b] : [b, a];
+  const hasPair = (pairs, a, b) => {
+    const [x, y] = pairKey(a, b);
+    return pairs.some(p => Array.isArray(p) && p[0] === x && p[1] === y);
+  };
+
+  async function loadAccounts() {
+    accountsCache ??= store.json(ACCOUNTS_KEY).then(d => Array.isArray(d?.users) ? d.users : []).catch(e => { accountsCache = undefined; throw e; });
+    return accountsCache;
+  }
+  async function saveAccounts(users) {
+    await store.save(ACCOUNTS_KEY, jsonBytes({ version: 1, users }));
+    accountsCache = Promise.resolve(users);
+  }
+
+  async function loadInvites() {
+    invitesCache ??= store.json(INVITES_KEY).then(d => Array.isArray(d?.invites) ? d.invites : []).catch(e => { invitesCache = undefined; throw e; });
+    return invitesCache;
+  }
+  async function saveInvites(invites) {
+    await store.save(INVITES_KEY, jsonBytes({ version: 1, invites }));
+    invitesCache = Promise.resolve(invites);
+  }
+
+  async function loadConversations() {
+    convsCache ??= store.json(CONVS_KEY).then(d => Array.isArray(d?.conversations) ? d.conversations : []).catch(e => { convsCache = undefined; throw e; });
+    return convsCache;
+  }
+  async function saveConversations(conversations) {
+    await store.save(CONVS_KEY, jsonBytes({ version: 1, conversations }));
+    convsCache = Promise.resolve(conversations);
+  }
+
+  async function ensureSeeded() {
+    if (seeded) return;
+    await serialize(async () => {
+      if (seeded) return;
+      await store.ready();
+      const existing = await loadAccounts();
+      if (existing.length > 0) {
+        // Backfill 8-digit UIDs for any pre-existing accounts
+        const used = new Set(existing.map(u => u.uid).filter(Boolean));
+        let mutated = false;
+        const next = structuredClone(existing);
+        for (const u of next) {
+          if (!u.uid) { u.uid = generateUid(used); mutated = true; }
+        }
+        if (mutated) await saveAccounts(next);
+        seeded = true;
+        return;
+      }
+      const adminUsername = normalizeUsername(env.HARU_ADMIN_USERNAME || 'admin') || 'admin';
+      const adminPassword = env.HARU_ADMIN_PASSWORD || '';
+      if (!adminPassword) {
+        seeded = true;
+        return;
+      }
+      const users = [];
+      const usedUids = new Set();
+      const { salt, hash } = await hashPassword(adminPassword);
+      users.push({
+        username: adminUsername,
+        uid: generateUid(usedUids),
+        displayName: adminUsername.charAt(0).toUpperCase() + adminUsername.slice(1),
+        role: 'admin',
+        salt,
+        hash,
+        bio: '',
+        createdAt: Date.now()
+      });
+      // Optional local dev fixtures for instant multi-user testing
+      if (env.HARU_LOCAL_DEVELOPMENT === '1' && env.HARU_SEED_FIXTURES === '1') {
+        for (const [uname, dname, pwd] of [
+          ['alex', 'Alex', 'local-alex-only'],
+          ['sam', 'Sam', 'local-sam-only']
+        ]) {
+          const creds = await hashPassword(pwd);
+          users.push({
+            username: uname,
+            uid: generateUid(usedUids),
+            displayName: dname,
+            role: 'member',
+            salt: creds.salt,
+            hash: creds.hash,
+            bio: '',
+            createdAt: Date.now()
+          });
+        }
+      }
+      await saveAccounts(users);
+
+      if (env.HARU_LOCAL_DEVELOPMENT === '1' && env.HARU_SEED_FIXTURES === '1') {
+        const now = Date.now();
+        await saveFriends({
+          pairs: [pairKey(adminUsername, 'alex'), pairKey(adminUsername, 'sam'), pairKey('alex', 'sam')],
+          requests: []
+        });
+        await saveConversations([
+          {
+            id: 'dm_' + randomBytes(8).toString('hex'),
+            type: 'dm',
+            name: '',
+            members: [adminUsername, 'alex'],
+            createdBy: adminUsername,
+            createdAt: now,
+            lastMessageAt: now,
+            lastMessagePreview: ''
+          },
+          {
+            id: 'grp_' + randomBytes(8).toString('hex'),
+            type: 'group',
+            name: 'Weekend Crew',
+            members: [adminUsername, 'alex', 'sam'],
+            createdBy: adminUsername,
+            createdAt: now - 1000,
+            lastMessageAt: now - 1000,
+            lastMessagePreview: 'Group created'
+          }
+        ]);
+      }
+      seeded = true;
+    });
+  }
+
+  // Session store (durable JSON per session token, compatible with FCM device session checks)
+  const sessions = new Map();
+
+  function parseCookie(req) {
+    const header = String(req.headers.cookie || '');
+    for (const part of header.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx < 0) continue;
+      if (part.slice(0, idx).trim() === SESSION_COOKIE) {
+        try { return decodeURIComponent(part.slice(idx + 1).trim()); }
+        catch { return ''; }
+      }
+    }
+    return '';
+  }
+
+  async function readSessionByKey(key) {
+    if (!key) return null;
+    const cached = sessions.get(key);
+    if (cached && cached.until > Date.now()) return cached.record;
+    const record = await store.json(key);
+    if (record && record.expires > Date.now()) {
+      sessions.set(key, { record, until: Date.now() + 30000 });
+      return record;
+    }
+    sessions.delete(key);
+    return null;
+  }
+
+  async function getSession(req) {
+    const token = parseCookie(req);
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+    const key = sessionKey(token);
+    const record = await readSessionByKey(key);
+    if (!record) return null;
+    const users = await loadAccounts();
+    const user = users.find(u => u.username === record.user);
+    if (!user) return null;
+    // Slide persistent "Stay signed in" sessions forward automatically when active
+    if (record.remember !== false && record.expires - Date.now() < SESSION_REFRESH_WINDOW) {
+      const refreshed = { ...record, remember: true, expires: Date.now() + SESSION_LIFE };
+      sessions.set(key, { record: refreshed, until: Date.now() + 30000 });
+      store.save(key, jsonBytes(refreshed)).catch(() => {});
+      return { user, key, token, record: refreshed };
+    }
+    return { user, key, token, record };
+  }
+
+  async function createSession(user, req, options = {}) {
+    const remember = options.remember !== false;
+    const ttl = remember ? SESSION_LIFE : SESSION_TEMP_LIFE;
+    const token = randomBytes(32).toString('hex');
+    const key = sessionKey(token);
+    const record = { user: user.username, remember, created: Date.now(), expires: Date.now() + ttl };
+    await store.save(key, jsonBytes(record));
+    sessions.set(key, { record, until: Date.now() + 30000 });
+    const secure = req?.headers?.['x-forwarded-proto'] === 'https';
+    const cookie = [
+      `${SESSION_COOKIE}=${token}`,
+      'Path=/',
+      'HttpOnly',
+      'SameSite=Lax',
+      ...(remember ? [`Max-Age=${Math.floor(ttl / 1000)}`] : []),
+      ...(secure ? ['Secure'] : [])
+    ].join('; ');
+    return { token, key, cookie, record };
+  }
+
+  async function destroySession(req) {
+    const token = parseCookie(req);
+    if (token && /^[a-f0-9]{64}$/.test(token)) {
+      const key = sessionKey(token);
+      sessions.delete(key);
+      await store.remove([key]).catch(() => {});
+    }
+    return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+  }
+
+  // Auth operations
+  async function login({ username, password }) {
+    await ensureSeeded();
+    const norm = normalizeUsername(username);
+    if (!norm || typeof password !== 'string' || !password) fail(401, 'Invalid username or password.');
+    const users = await loadAccounts();
+    const user = users.find(u => u.username === norm);
+    if (!user || !(await verifyPassword(password, user.salt, user.hash))) {
+      fail(401, 'Invalid username or password.');
+    }
+    return user;
+  }
+
+  async function register({ inviteCode, username, displayName, password }) {
+    await ensureSeeded();
+    const code = String(inviteCode || '').trim().toUpperCase();
+    const norm = normalizeUsername(username);
+    const cleanDisplay = String(displayName || '').trim().normalize('NFC').slice(0, 32) || norm;
+    const rawPass = String(password || '');
+
+    if (!code) fail(400, 'An invite code is required to sign up.');
+    if (norm.length < 2 || norm.length > 24) fail(400, 'Username must be 2–24 letters, numbers, dots, or underscores.');
+    if (['both', 'everyone', 'all', 'system', 'haru', 'preview_bot'].includes(norm)) fail(400, 'That username is reserved.');
+    if (rawPass.length < 6 || rawPass.length > 128) fail(400, 'Password must be at least 6 characters.');
+
+    let createdUser;
+    await serialize(async () => {
+      const invites = structuredClone(await loadInvites());
+      const invite = invites.find(i => i.code === code);
+      if (!invite || invite.revoked) fail(403, 'Invalid or revoked invite code.');
+      if (invite.expiresAt && Date.now() > invite.expiresAt) fail(403, 'This invite code has expired.');
+      if ((invite.uses || 0) >= (invite.maxUses || 1)) fail(403, 'This invite code has reached its usage limit.');
+
+      const users = structuredClone(await loadAccounts());
+      if (users.some(u => u.username === norm)) fail(409, 'That username is already taken.');
+
+      const { salt, hash } = await hashPassword(rawPass);
+      const usedUids = new Set(users.map(u => u.uid).filter(Boolean));
+      createdUser = {
+        username: norm,
+        uid: generateUid(usedUids),
+        displayName: cleanDisplay,
+        role: users.length === 0 ? 'admin' : 'member',
+        salt,
+        hash,
+        bio: '',
+        createdAt: Date.now()
+      };
+      users.push(createdUser);
+      invite.uses = (invite.uses || 0) + 1;
+      invite.usedBy = Array.isArray(invite.usedBy) ? invite.usedBy : [];
+      invite.usedBy.push({ username: norm, displayName: cleanDisplay, at: Date.now() });
+
+      await saveAccounts(users);
+      await saveInvites(invites);
+    });
+
+    onEvent?.({ type: 'directory' });
+    return createdUser;
+  }
+
+  async function updateAccount(username, { displayName, bio, currentPassword, newPassword }) {
+    let updated;
+    await serialize(async () => {
+      const users = structuredClone(await loadAccounts());
+      const target = users.find(u => u.username === username);
+      if (!target) fail(404, 'Account not found.');
+      if (typeof displayName === 'string' && displayName.trim()) {
+        target.displayName = displayName.trim().normalize('NFC').slice(0, 32);
+      }
+      if (typeof bio === 'string') {
+        target.bio = bio.trim().normalize('NFC').slice(0, 140);
+      }
+      if (typeof newPassword === 'string' && newPassword.length > 0) {
+        if (typeof currentPassword !== 'string' || !(await verifyPassword(currentPassword, target.salt, target.hash))) {
+          fail(403, 'Current password is incorrect.');
+        }
+        if (newPassword.length < 6 || newPassword.length > 128) {
+          fail(400, 'New password must be at least 6 characters.');
+        }
+        const creds = await hashPassword(newPassword);
+        target.salt = creds.salt;
+        target.hash = creds.hash;
+      }
+      updated = target;
+      await saveAccounts(users);
+    });
+    onEvent?.({ type: 'directory' });
+    return updated;
+  }
+
+  // Friends & UID directory
+  async function getFriendsState(username) {
+    await ensureSeeded();
+    const [data, users] = await Promise.all([loadFriends(), loadAccounts()]);
+    const userMap = new Map(users.map(u => [u.username, publicUser(u)]));
+    const me = userMap.get(username);
+    const friendNames = new Set();
+    for (const pair of data.pairs) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      if (pair[0] === username) friendNames.add(pair[1]);
+      else if (pair[1] === username) friendNames.add(pair[0]);
+    }
+    const friends = [...friendNames].map(u => userMap.get(u)).filter(Boolean);
+    const incoming = data.requests
+      .filter(r => r.to === username && userMap.has(r.from))
+      .map(r => ({ id: r.id, from: r.from, user: userMap.get(r.from), at: r.at }));
+    const outgoing = data.requests
+      .filter(r => r.from === username && userMap.has(r.to))
+      .map(r => ({ id: r.id, to: r.to, user: userMap.get(r.to), at: r.at }));
+    return { uid: me?.uid || '', friends, incoming, outgoing };
+  }
+
+  async function sendFriendRequest(fromUsername, { uid, target }) {
+    await ensureSeeded();
+    const cleanUid = normalizeUid(uid);
+    const cleanTarget = normalizeUsername(target);
+    if (!cleanUid && !cleanTarget) fail(400, 'Enter a friend’s UID.');
+    const users = await loadAccounts();
+    const match = cleanUid
+      ? users.find(u => u.uid === cleanUid)
+      : users.find(u => u.username === cleanTarget);
+    if (!match) fail(404, cleanUid ? 'No Haru account found with that UID.' : 'User not found.');
+    if (match.username === fromUsername) fail(400, 'You cannot add yourself.');
+
+    let result;
+    await serialize(async () => {
+      const data = structuredClone(await loadFriends());
+      if (hasPair(data.pairs, fromUsername, match.username)) {
+        fail(409, 'You’re already friends with ' + (match.displayName || match.username) + '.');
+      }
+      const reverseIdx = data.requests.findIndex(r => r.from === match.username && r.to === fromUsername);
+      if (reverseIdx >= 0) {
+        data.requests.splice(reverseIdx, 1);
+        data.pairs.push(pairKey(fromUsername, match.username));
+        await saveFriends(data);
+        result = { accepted: true, friend: publicUser(match) };
+        return;
+      }
+      if (data.requests.some(r => r.from === fromUsername && r.to === match.username)) {
+        fail(409, 'Friend request already sent.');
+      }
+      const req = { id: randomBytes(8).toString('hex'), from: fromUsername, to: match.username, at: Date.now() };
+      data.requests.unshift(req);
+      await saveFriends(data);
+      result = { sent: true, request: { ...req, user: publicUser(match) } };
+    });
+    onEvent?.({ type: 'friends', members: [fromUsername, match.username] });
+    return result;
+  }
+
+  async function respondFriendRequest(username, { from, accept }) {
+    const sender = normalizeUsername(from);
+    if (!sender) fail(400, 'Invalid friend request.');
+    let matched = false;
+    await serialize(async () => {
+      const data = structuredClone(await loadFriends());
+      const idx = data.requests.findIndex(r => r.from === sender && r.to === username);
+      if (idx < 0) fail(404, 'Friend request not found.');
+      data.requests.splice(idx, 1);
+      if (accept === true && !hasPair(data.pairs, username, sender)) {
+        data.pairs.push(pairKey(username, sender));
+      }
+      matched = true;
+      await saveFriends(data);
+    });
+    if (matched) onEvent?.({ type: 'friends', members: [username, sender] });
+    return { ok: true, accepted: accept === true };
+  }
+
+  async function cancelFriendRequest(username, { to }) {
+    const target = normalizeUsername(to);
+    if (!target) fail(400, 'Invalid target.');
+    await serialize(async () => {
+      const data = structuredClone(await loadFriends());
+      const idx = data.requests.findIndex(r => r.from === username && r.to === target);
+      if (idx < 0) fail(404, 'Pending request not found.');
+      data.requests.splice(idx, 1);
+      await saveFriends(data);
+    });
+    onEvent?.({ type: 'friends', members: [username, target] });
+    return { ok: true };
+  }
+
+  async function removeFriend(username, { target }) {
+    const other = normalizeUsername(target);
+    if (!other) fail(400, 'Invalid friend.');
+    await serialize(async () => {
+      const data = structuredClone(await loadFriends());
+      const [x, y] = pairKey(username, other);
+      const before = data.pairs.length;
+      data.pairs = data.pairs.filter(p => !(Array.isArray(p) && p[0] === x && p[1] === y));
+      if (data.pairs.length === before) fail(404, 'Friend not found.');
+      await saveFriends(data);
+    });
+    onEvent?.({ type: 'friends', members: [username, other] });
+    return { ok: true };
+  }
+
+  // Invites (admin only)
+  async function listInvites() {
+    await ensureSeeded();
+    return await loadInvites();
+  }
+
+  async function createInvite({ createdBy, maxUses = 1, expiresInDays = 14, note = '' }) {
+    const code = 'HARU-' + randomBytes(2).toString('hex').toUpperCase() + '-' + randomBytes(2).toString('hex').toUpperCase();
+    const now = Date.now();
+    const invite = {
+      code,
+      createdBy,
+      createdAt: now,
+      maxUses: Math.max(1, Math.min(50, Math.floor(Number(maxUses) || 1))),
+      uses: 0,
+      usedBy: [],
+      expiresAt: expiresInDays > 0 ? now + Math.min(365, Number(expiresInDays)) * 86400000 : 0,
+      revoked: false,
+      note: String(note || '').trim().slice(0, 80)
+    };
+    await serialize(async () => {
+      const invites = structuredClone(await loadInvites());
+      invites.unshift(invite);
+      await saveInvites(invites.slice(0, 200));
+    });
+    return invite;
+  }
+
+  async function revokeInvite(code) {
+    const clean = String(code || '').trim().toUpperCase();
+    let found = false;
+    await serialize(async () => {
+      const invites = structuredClone(await loadInvites());
+      const target = invites.find(i => i.code === clean);
+      if (target) {
+        target.revoked = true;
+        found = true;
+        await saveInvites(invites);
+      }
+    });
+    if (!found) fail(404, 'Invite code not found.');
+    return { revoked: true, code: clean };
+  }
+
+  // Conversations (DMs + Group Chats)
+  async function getConversation(convId) {
+    if (!validConvId(convId)) return null;
+    const all = await loadConversations();
+    return all.find(c => c.id === convId) || null;
+  }
+
+  async function listConversationsFor(username) {
+    await ensureSeeded();
+    const [all, users] = await Promise.all([loadConversations(), loadAccounts()]);
+    const userMap = new Map(users.map(u => [u.username, publicUser(u)]));
+    return all
+      .filter(c => Array.isArray(c.members) && c.members.includes(username))
+      .sort((a, b) => (b.lastMessageAt || b.createdAt || 0) - (a.lastMessageAt || a.createdAt || 0))
+      .map(c => {
+        if (c.type === 'preview') {
+          const botName = c.name || 'Haru Preview';
+          return {
+            ...c,
+            isPreview: true,
+            title: botName,
+            peer: PREVIEW_BOT,
+            memberDetails: [
+              userMap.get(username) || { username, displayName: username, role: 'admin', uid: '' },
+              { username: PREVIEW_BOT, displayName: botName, role: 'preview', uid: '00000000' }
+            ]
+          };
+        }
+        const memberDetails = c.members.map(m => userMap.get(m) || { username: m, displayName: m, role: 'member', uid: '' });
+        const other = c.type === 'dm' ? memberDetails.find(m => m.username !== username) || memberDetails[0] : null;
+        return {
+          ...c,
+          title: c.type === 'dm' ? (other?.displayName || other?.username || 'Direct Message') : (c.name || 'Group Chat'),
+          peer: c.type === 'dm' ? (other?.username || '') : '',
+          memberDetails
+        };
+      });
+  }
+
+  async function createPreviewConversation(adminUsername, { partnerName } = {}) {
+    await ensureSeeded();
+    const cleanName = String(partnerName || '').trim().normalize('NFC').slice(0, 32) || 'Haru Preview';
+    let conv;
+    await serialize(async () => {
+      const all = structuredClone(await loadConversations());
+      const existing = all.find(c => c.type === 'preview' && c.createdBy === adminUsername);
+      if (existing) fail(409, 'You already have a preview conversation (max 1). Open or delete it first.');
+      const now = Date.now();
+      conv = {
+        id: 'prv_' + randomBytes(8).toString('hex'),
+        type: 'preview',
+        preview: true,
+        name: cleanName,
+        previewPersona: PREVIEW_BOT,
+        members: [adminUsername, PREVIEW_BOT],
+        createdBy: adminUsername,
+        createdAt: now,
+        lastMessageAt: now,
+        lastMessagePreview: 'UI Preview · Simulate messages'
+      };
+      all.unshift(conv);
+      await saveConversations(all);
+    });
+    onEvent?.({ type: 'conversation', convId: conv.id, members: [adminUsername] });
+    return conv;
+  }
+
+  async function renamePreviewConversation(adminUsername, { convId, partnerName }) {
+    const cleanName = String(partnerName || '').trim().normalize('NFC').slice(0, 32);
+    if (!cleanName) fail(400, 'Enter a name for the preview user.');
+    let conv;
+    await serialize(async () => {
+      const all = structuredClone(await loadConversations());
+      const target = all.find(c => c.id === convId && c.type === 'preview' && c.createdBy === adminUsername);
+      if (!target) fail(404, 'Preview conversation not found.');
+      target.name = cleanName;
+      conv = target;
+      await saveConversations(all);
+    });
+    onEvent?.({ type: 'conversation', convId, members: [adminUsername] });
+    return conv;
+  }
+
+  async function deletePreviewConversation(adminUsername, { convId }) {
+    let removedId = '';
+    await serialize(async () => {
+      const all = structuredClone(await loadConversations());
+      const idx = all.findIndex(c => c.type === 'preview' && c.createdBy === adminUsername && (!convId || c.id === convId));
+      if (idx < 0) fail(404, 'Preview conversation not found.');
+      removedId = all[idx].id;
+      all.splice(idx, 1);
+      await saveConversations(all);
+    });
+    onEvent?.({ type: 'conversation', convId: removedId, members: [adminUsername] });
+    return { deleted: true, convId: removedId };
+  }
+
+  async function createOrGetDm(username, targetUsername) {
+    const target = normalizeUsername(targetUsername);
+    if (!target || target === username) fail(400, 'Choose another user to message.');
+    const [users, friendsData] = await Promise.all([loadAccounts(), loadFriends()]);
+    if (!users.some(u => u.username === target)) fail(404, 'User not found.');
+
+    let conv;
+    await serialize(async () => {
+      const all = structuredClone(await loadConversations());
+      const existing = all.find(c =>
+        c.type === 'dm' &&
+        c.members.length === 2 &&
+        c.members.includes(username) &&
+        c.members.includes(target)
+      );
+      if (existing) { conv = existing; return; }
+      if (!hasPair(friendsData.pairs, username, target)) {
+        fail(403, 'Add this person as a friend using their UID before messaging.');
+      }
+      const now = Date.now();
+      conv = {
+        id: 'dm_' + randomBytes(8).toString('hex'),
+        type: 'dm',
+        name: '',
+        members: [username, target],
+        createdBy: username,
+        createdAt: now,
+        lastMessageAt: now,
+        lastMessagePreview: ''
+      };
+      all.unshift(conv);
+      await saveConversations(all);
+    });
+    onEvent?.({ type: 'conversation', convId: conv.id, members: conv.members });
+    return conv;
+  }
+
+  async function createGroup(creatorUsername, { name, members }) {
+    const cleanName = String(name || '').trim().normalize('NFC').slice(0, 60);
+    if (!cleanName) fail(400, 'Enter a group name.');
+    const [users, friendsData] = await Promise.all([loadAccounts(), loadFriends()]);
+    const validSet = new Set(users.map(u => u.username));
+    const invited = [...new Set((Array.isArray(members) ? members.map(normalizeUsername) : []))]
+      .filter(u => u && u !== creatorUsername && validSet.has(u));
+    if (invited.some(u => !hasPair(friendsData.pairs, creatorUsername, u))) {
+      fail(403, 'Add friends by UID first to include them in a group.');
+    }
+    const list = [creatorUsername, ...invited];
+    if (list.length < 2) fail(400, 'Choose at least one friend.');
+    if (list.length > 30) fail(400, 'Groups support up to 30 members.');
+
+    let conv;
+    await serialize(async () => {
+      const all = structuredClone(await loadConversations());
+      const now = Date.now();
+      conv = {
+        id: 'grp_' + randomBytes(8).toString('hex'),
+        type: 'group',
+        name: cleanName,
+        members: list,
+        createdBy: creatorUsername,
+        createdAt: now,
+        lastMessageAt: now,
+        lastMessagePreview: 'Group created'
+      };
+      all.unshift(conv);
+      await saveConversations(all);
+    });
+    onEvent?.({ type: 'conversation', convId: conv.id, members: conv.members });
+    return conv;
+  }
+
+  async function updateGroup(convId, actorUsername, { name, addMembers, removeMember, leave }) {
+    let conv, affected = [];
+    await serialize(async () => {
+      const all = structuredClone(await loadConversations());
+      const target = all.find(c => c.id === convId);
+      if (!target || target.type !== 'group' || !target.members.includes(actorUsername)) {
+        fail(404, 'Group conversation not found.');
+      }
+      affected = [...target.members];
+      if (leave === true) {
+        target.members = target.members.filter(m => m !== actorUsername);
+      } else {
+        if (typeof name === 'string' && name.trim()) {
+          target.name = name.trim().normalize('NFC').slice(0, 60);
+        }
+        if (Array.isArray(addMembers) && addMembers.length) {
+          const users = await loadAccounts();
+          const validSet = new Set(users.map(u => u.username));
+          for (const raw of addMembers) {
+            const u = normalizeUsername(raw);
+            if (validSet.has(u) && !target.members.includes(u) && target.members.length < 30) {
+              target.members.push(u);
+              affected.push(u);
+            }
+          }
+        }
+        if (typeof removeMember === 'string' && removeMember) {
+          const rem = normalizeUsername(removeMember);
+          if (rem !== target.createdBy && target.members.includes(rem)) {
+            target.members = target.members.filter(m => m !== rem);
+          }
+        }
+      }
+      if (target.members.length === 0) {
+        all.splice(all.indexOf(target), 1);
+      }
+      conv = target;
+      await saveConversations(all);
+    });
+    onEvent?.({ type: 'conversation', convId, members: [...new Set(affected)] });
+    return conv;
+  }
+
+  async function touchConversation(convId, { preview, at }) {
+    await serialize(async () => {
+      const all = structuredClone(await loadConversations());
+      const target = all.find(c => c.id === convId);
+      if (!target) return;
+      target.lastMessageAt = Math.max(target.lastMessageAt || 0, at || Date.now());
+      if (typeof preview === 'string') target.lastMessagePreview = preview.slice(0, 100);
+      await saveConversations(all);
+    });
+  }
+
+  return {
+    ensureSeeded,
+    listUsers: async () => { await ensureSeeded(); return (await loadAccounts()).map(publicUser); },
+    getUser: async username => { await ensureSeeded(); return (await loadAccounts()).find(u => u.username === username) || null; },
+    getSession,
+    readSessionByKey,
+    createSession,
+    destroySession,
+    login,
+    register,
+    updateAccount,
+    listInvites,
+    createInvite,
+    revokeInvite,
+    getFriendsState,
+    sendFriendRequest,
+    respondFriendRequest,
+    cancelFriendRequest,
+    removeFriend,
+    getConversation,
+    listConversationsFor,
+    createPreviewConversation,
+    renamePreviewConversation,
+    deletePreviewConversation,
+    createOrGetDm,
+    createGroup,
+    updateGroup,
+    touchConversation
+  };
+}
